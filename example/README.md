@@ -5,7 +5,7 @@ Logs every GSI event to the console while you play CS2.
 ## Prerequisites
 
 - CS2 installed via Steam
-- Python 3.14+
+- Python 3.11+
 - Your **SteamID64** (find it at [steamid.io](https://steamid.io) or by typing `status` in the CS2 console)
 
 ## Setup

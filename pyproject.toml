@@ -3,15 +3,37 @@ requires = ["uv_build>=0.11.3,<0.12"]
 build-backend = "uv_build"
 
 [project]
-name = "pygsi"
+name = "pygsi-cs2"
 version = "0.1.0"
 description = "A Python library to interface with CS2's Game State Integration"
-requires-python = ">=3.14"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Parkkeo1" }]
+requires-python = ">=3.11"
+keywords = ["counter-strike", "cs2", "gsi", "game-state-integration"]
+classifiers = [
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Games/Entertainment",
+    "Topic :: Software Development :: Libraries",
+]
 dependencies = [
     "fastapi>=0.100.0",
     "pydantic>=2.0.0",
     "uvicorn>=0.20.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/parkkeo1/pygsi-cs2"
+Documentation = "https://parkkeo1.github.io/pygsi-cs2/"
+Repository = "https://github.com/parkkeo1/pygsi-cs2"
+Issues = "https://github.com/parkkeo1/pygsi-cs2/issues"
+Changelog = "https://github.com/parkkeo1/pygsi-cs2/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [
@@ -26,9 +48,11 @@ test = [
 
 [tool.uv.build-backend]
 module-root = "src"
+# The package installs as pygsi-cs2 but imports as pygsi.
+module-name = "pygsi"
 
 [tool.ruff]
-target-version = "py314"
+target-version = "py311"
 
 [tool.ruff.format]
 indent-style = "space"
@@ -49,4 +73,4 @@ asyncio_mode = "auto"
 
 [tool.mypy]
 strict = true
-python_version = "3.14"
+python_version = "3.11"

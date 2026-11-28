@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to pygsi-cs2 are in this file. The format follows [Keep a Changelog], and the project follows [Semantic Versioning]. Before 1.0, a change that breaks the API raises the minor version.
+
+## Unreleased
+
+## 0.1.0
+
+The first release on PyPI.
+
+### Added
+
+- `GSIServer`, which receives CS2 GSI payloads and fires async handlers for round, bomb, map, and local player events.
+- Typed Pydantic models for map, round, and player state.
+- Tracking for one or more players, routed by `provider.steamid`.
+
+[Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
+[Semantic Versioning]: https://semver.org/spec/v2.0.0.html

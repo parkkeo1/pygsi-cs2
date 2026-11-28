@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["*.md", "LICENSE", "docs/**"]
+  pull_request:
+    paths-ignore: ["*.md", "LICENSE", "docs/**"]
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - run: uv sync --locked --group dev
+      - name: Format
+        run: uv run ruff format --check src tests example
+      - name: Lint
+        run: uv run ruff check src tests example
+      - name: Type check
+        run: uv run mypy src
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+          python-version: ${{ matrix.python }}
+      - run: uv sync --locked --group test
+      - run: uv run pytest tests -v
+
+  # Tests against the lowest versions of fastapi, pydantic, and uvicorn that
+  # pyproject.toml allows, so the lower bounds stay honest.
+  test-lowest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.11"
+      - run: uv run --isolated --resolution lowest-direct --group test pytest tests -v

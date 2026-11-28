@@ -1,0 +1,16 @@
+[book]
+title = "pygsi"
+description = "A Python library to interface with CS2's Game State Integration"
+language = "en"
+src = "src"
+
+[build]
+build-dir = "build"
+# A chapter in SUMMARY.md with no file is an error, not an empty page.
+create-missing = false
+
+[output.html]
+git-repository-url = "https://github.com/parkkeo1/pygsi-cs2"
+edit-url-template = "https://github.com/parkkeo1/pygsi-cs2/edit/main/docs/{path}"
+# The book is served at https://parkkeo1.github.io/pygsi-cs2/.
+site-url = "/pygsi-cs2/"
