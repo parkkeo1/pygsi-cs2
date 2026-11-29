@@ -4,6 +4,12 @@ All notable changes to pygsi-cs2 are in this file. The format follows [Keep a Ch
 
 ## Unreleased
 
+## 0.1.1 - 2026-11-28
+
+### Changed
+
+- The README no longer has a status section, and its documentation links point to the book. The code is the same as in 0.1.0.
+
 ## 0.1.0 - 2026-11-28
 
 The first release on PyPI.
