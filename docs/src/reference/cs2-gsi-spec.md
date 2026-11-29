@@ -1,11 +1,14 @@
 # CS2 Game State Integration Spec
 
+> [!NOTE]
+> This spec is a draft. It will change as more CS2 payloads are captured and the open items get settled.
+
 Valve has never published a spec for CS2. The only official document is [Valve's CS:GO page][valve], and CS2 kept the same mechanism and config format. This spec takes that page and checks it against payloads CS2 actually sent.
 
 Each fact is tagged with its evidence:
 
 - **[V]** [Valve's page][valve]. It's written for CS:GO, and the live page blocks automated clients, so it was read through the [Internet Archive][valve-archive].
-- **[C]** Payloads captured from CS2, in pygsi's `tests/fixtures.json`. They come from a practice match against bots on `de_dust2` (`provider.version` 14141), plus one payload from a community server. The `previously` and `added` blocks were stripped before they were saved.
+- **[C]** Payloads captured from CS2, in pygsi's [`tests/fixtures.json`](https://github.com/parkkeo1/pygsi-cs2/blob/main/tests/fixtures.json). They come from a practice match against bots on `de_dust2` (`provider.version` 14141), plus one payload from a community server. The `previously` and `added` blocks were stripped before they were saved. [C] also covers what pygsi's git history records about earlier runs against CS2, cited by commit.
 - **[B]** u/Bkid's [Game State Integration: A Very Large and In-Depth Explanation][bkid] (2019), a detailed write-up built from payloads captured in CS:GO. Much of CS:GO's GSI carried over unchanged, so it's the guide where CS2 data is missing, but each [B] fact still needs a CS2 payload to confirm it.
 
 When sources disagree, the captured payloads and pygsi's tested behavior win, then Valve, then [B]. Anything not confirmed in CS2 is marked _open_ and listed under [Open Items](#4-open-items). Where [B] covers an open item, it's the expected answer. Anything that only other GSI implementations suggest is listed as a lead to check, not as a fact.
@@ -268,7 +271,7 @@ These need a captured payload, or a test against a real client, before the spec 
 ### Fields Not Yet Seen
 
 16. **`player.clan`** [V]. [B]: left out when the player has no clan tag.
-17. **`player.state`.** Leads: a defuse kit flag (`defusekit` or `defuse_kit`, so the spelling is unknown), `round_totaldmg` for damage dealt this round, and `health_c4_preview`.
+17. **`player.state`.** pygsi's first version modeled `round_totaldmg` and `defusekit`, and removed both because CS2 never sent them in real runs (commit `d72d174`) [C]. Those runs may not have included a CT with a kit, so `defusekit` could still appear then. Lead: `health_c4_preview`.
 18. **`player.xpoverload`.** A lead only.
 19. **`map`.** [B]: `current_spectators` and `souvenirs_total`.
 20. **`tournamentdraft`.** A lead only: a block with pick and ban details for tournaments.

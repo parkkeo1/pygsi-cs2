@@ -40,6 +40,8 @@ The [Quick Start][quick-start] walks through a longer version, and [`example/`](
 
 The [book] covers the events, the game state, tracking several players, and every type. To build it locally, install [mdBook] and run `mdbook serve docs --open`.
 
+The book's [CS2 GSI spec](https://parkkeo1.github.io/pygsi-cs2/reference/cs2-gsi-spec.html) describes the GSI protocol itself: the config file, every payload field, and what CS2 actually sends. It's a draft, checked against captured payloads, and it will change as the open items it lists get settled.
+
 ## Development
 
 You'll need [uv]. CI runs these checks:

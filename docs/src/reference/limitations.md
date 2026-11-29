@@ -12,7 +12,7 @@ Some GSI components only carry data for spectators and observers, such as caster
 - `phase_countdowns`, with the timers for each phase
 - `player_position`, with the player's position
 
-During a match, a player's own client sends nothing for these, so pygsi doesn't model them. That also means pygsi can't say who the player killed, who killed them, or who planted the bomb.
+During a match, a player's own client sends nothing for these, so pygsi doesn't model them. That also means pygsi can't say who the player killed, who killed them, or who planted the bomb. The draft [CS2 GSI spec](./cs2-gsi-spec.md) lists every component and what CS2 sends for each.
 
 ## What pygsi Doesn't Do
 

@@ -19,3 +19,4 @@
 - [GSIServer](./reference/gsi-server.md)
 - [Types](./reference/types.md)
 - [Limitations](./reference/limitations.md)
+- [CS2 GSI Spec](./reference/cs2-gsi-spec.md)
