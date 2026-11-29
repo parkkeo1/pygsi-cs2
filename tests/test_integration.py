@@ -197,6 +197,21 @@ class TestPayloadFiltering:
         assert gsi.state.map is not None
         assert gsi.state.map.round == 5
 
+    async def test_spectating_teammate_at_gameover_nulls_player(
+        self, gsi: GSIServer, client: AsyncClient, fixtures: dict[str, Any]
+    ) -> None:
+        """The gameover payload goes through the same spectator filter."""
+        match_end = copy.deepcopy(fixtures["match_end"])
+        match_end["player"] = fixtures["spectating_teammate"]["player"]
+
+        await post(client, fixtures["before_match_end"])
+        await post(client, match_end)
+
+        assert gsi.state is not None
+        assert gsi.state.map is not None
+        assert gsi.state.map.phase == MapPhase.GAMEOVER
+        assert gsi.state.player is None
+
 
 # ---------------------------------------------------------------------------
 # State transitions: verify state updates correctly across multiple payloads
@@ -542,6 +557,28 @@ class TestPlayerEvents:
         await post(client, fixtures["round_end_bomb_explode_death"])
         assert len(calls) == 1  # still 1, not 2
 
+    async def test_assist_while_spectating_fires_on_return(
+        self, gsi: GSIServer, client: AsyncClient, fixtures: dict[str, Any]
+    ) -> None:
+        """Stats earned while spectating count once the player's data returns."""
+        calls: list[tuple[str, PlayerMatchStats | None, PlayerMatchStats]] = []
+
+        @gsi.on_local_player_assist
+        async def handler(
+            player_id: str, old: PlayerMatchStats | None, new: PlayerMatchStats
+        ) -> None:
+            calls.append((player_id, old, new))
+
+        await post(client, fixtures["after_kill"])
+        await post(client, fixtures["spectating_teammate"])
+        await post(client, fixtures["after_assist"])
+
+        assert len(calls) == 1
+        _, old, new = calls[0]
+        assert old is not None
+        assert old.assists == 0
+        assert new.assists == 1
+
 
 class TestMapStartEvent:
     async def test_map_start_fires_on_first_live_payload(
@@ -596,6 +633,47 @@ class TestMapStartEvent:
         assert old_second is not None
         assert old_second.phase == MapPhase.GAMEOVER
 
+    async def test_map_start_fires_when_round_count_drops(
+        self, gsi: GSIServer, client: AsyncClient, fixtures: dict[str, Any]
+    ) -> None:
+        """Leaving a match early and joining another starts a new map."""
+        calls: list[tuple[str, MapState | None, MapState]] = []
+
+        @gsi.on_map_start
+        async def handler(player_id: str, old: MapState | None, new: MapState) -> None:
+            calls.append((player_id, old, new))
+
+        await post(client, fixtures["mid_round"])
+        await post(client, fixtures["freezetime_before_round_start"])
+
+        assert len(calls) == 2
+        _, old, new = calls[1]
+        assert old is not None
+        assert old.phase == MapPhase.LIVE
+        assert old.round == 5
+        assert new.round == 1
+
+    async def test_map_start_fires_when_map_name_changes(
+        self, gsi: GSIServer, client: AsyncClient, fixtures: dict[str, Any]
+    ) -> None:
+        calls: list[tuple[str, MapState | None, MapState]] = []
+
+        @gsi.on_map_start
+        async def handler(player_id: str, old: MapState | None, new: MapState) -> None:
+            calls.append((player_id, old, new))
+
+        other_map = copy.deepcopy(fixtures["mid_round"])
+        other_map["map"]["name"] = "de_inferno"
+
+        await post(client, fixtures["mid_round"])
+        await post(client, other_map)
+
+        assert len(calls) == 2
+        _, old, new = calls[1]
+        assert old is not None
+        assert old.name == "de_dust2"
+        assert new.name == "de_inferno"
+
 
 class TestMapEndEvent:
     async def test_map_end_fires(
@@ -644,6 +722,32 @@ class TestMapEndEvent:
         await post(client, fixtures["match_end"])
 
         assert len(calls) == 1
+
+    async def test_map_end_runs_after_state_is_stored(
+        self, gsi: GSIServer, client: AsyncClient, fixtures: dict[str, Any]
+    ) -> None:
+        order: list[str] = []
+        phases: list[MapPhase | None] = []
+
+        @gsi.on_state_update
+        async def state_handler(
+            player_id: str, old: GameState | None, new: GameState
+        ) -> None:
+            order.append("state_update")
+
+        @gsi.on_map_end
+        async def map_end_handler(
+            player_id: str, old: MapState | None, new: MapState
+        ) -> None:
+            order.append("map_end")
+            state = gsi.state
+            phases.append(state.map.phase if state and state.map else None)
+
+        await post(client, fixtures["before_match_end"])
+        await post(client, fixtures["match_end"])
+
+        assert order == ["state_update", "state_update", "map_end"]
+        assert phases == [MapPhase.GAMEOVER]
 
 
 class TestStateUpdateEvent:

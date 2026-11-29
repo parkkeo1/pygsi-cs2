@@ -11,7 +11,7 @@ Every event has a decorator on `GSIServer`, and every handler takes the same thr
 | `on_bomb_planted` | The bomb becomes `planted` | `RoundState` |
 | `on_bomb_defused` | The bomb goes from `planted` to `defused` | `RoundState` |
 | `on_bomb_exploded` | The bomb goes from `planted` to `exploded` | `RoundState` |
-| `on_map_start` | The first live payload of a map | `MapState` |
+| `on_map_start` | The first live payload of a new map | `MapState` |
 | `on_map_end` | The map's phase goes from `live` to `gameover` | `MapState` |
 | `on_local_player_kill` | The player's match kills go up | `PlayerMatchStats` |
 | `on_local_player_assist` | The player's match assists go up | `PlayerMatchStats` |
@@ -51,13 +51,15 @@ The bomb events fire for every bomb in the player's match, not only the ones the
 
 ## Maps
 
-pygsi ignores warmup, so `on_map_start` fires when warmup ends rather than when the map loads. More exactly, it fires on the first live payload pygsi sees for the player (with `old` set to `None`), and again on the first live payload after a map ends (with `old.phase` set to `gameover`). It doesn't fire if the player leaves a match before it ends and joins another, because the last state pygsi stored is still a live map.
+pygsi ignores warmup, so `on_map_start` fires when warmup ends rather than when the map loads. More exactly, it fires on the first live payload pygsi sees for the player, with `old` set to `None`, and again on the first live payload of each new map after that, with `old` set to the map before. A new map is one that comes after a `gameover` payload, or has a different name, or has fewer rounds played than the last map pygsi stored. That last check catches a player who leaves a match early and joins another, since they never send a `gameover` payload. If the new match is on the same map and has played at least as many rounds as the old one, pygsi can't tell them apart.
 
-At the end of the map, the phase goes from `live` to `gameover`, which fires `on_map_end` with the final score in `new`. A `gameover` payload fires nothing else except `on_state_update`, even when other things changed in it.
+On a new map, pygsi compares nothing with the old one, so the round and bomb events treat its first payload like the first payload pygsi sees.
+
+At the end of the map, the phase goes from `live` to `gameover`, which fires `on_map_end` with the final score in `new`. A `gameover` payload fires nothing else except `on_state_update`, which runs first, even when other things changed in it.
 
 ## The Local Player
 
-The kill, assist, and MVP events watch the player's match totals in `PlayerMatchStats`, and they fire when one of those goes up. If two kills land in the same payload, we get one event, and `new.kills` is 2 higher than `old.kills`. These events compare with the player's stats in the payload before, so they never fire on the first payload pygsi sees, or on the first one after the player was dead and spectating. That means an assist or MVP the player gets while spectating is never reported, although `new` includes it the next time one of these events fires.
+The kill, assist, and MVP events watch the player's match totals in `PlayerMatchStats`, and they fire when one of those goes up. If two kills land in the same payload, we get one event, and `new.kills` is 2 higher than `old.kills`. These events compare with the last payload that had the player's own data in the current map. They never fire on the first one pygsi sees, but they do catch what happened while the player was dead and spectating: an assist or MVP earned then fires as soon as the player's data comes back, with `old` set to their stats from before they died.
 
 A death is when health goes from above 0 to exactly 0. `on_local_player_death` fires once for it and stays quiet while the player is dead.
 
@@ -87,4 +89,4 @@ One payload can set off several events, like the last kill of a round that also 
 4. The bomb events
 5. The local player events
 
-Each event finishes before the next one starts. If an event has more than one handler, though, pygsi runs those handlers at the same time with `asyncio.gather` and waits for all of them. By the time a handler runs, `gsi.states` already holds the new state. The one exception is `on_map_end`, which runs before the `gameover` payload is stored and before its `on_state_update`.
+Each event finishes before the next one starts. If an event has more than one handler, though, pygsi runs those handlers at the same time with `asyncio.gather` and waits for all of them. By the time a handler runs, `gsi.states` already holds the new state.

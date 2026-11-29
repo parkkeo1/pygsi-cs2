@@ -16,6 +16,7 @@ from .models import (
     GameState,
     MapPhase,
     MapState,
+    Player,
     PlayerMatchStats,
     PlayerState,
     RoundPhase,
@@ -76,6 +77,9 @@ class GSIServer:
         self.host = host
 
         self._states: dict[str, GameState | None] = dict.fromkeys(self._player_ids)
+        # The last payload with each player's own data in the current map. Kept
+        # apart from _states because state.player is None while they spectate.
+        self._last_player: dict[str, Player | None] = dict.fromkeys(self._player_ids)
         self._handlers: dict[Event, list[Handler]] = {event: [] for event in Event}
         self._app = self._build_app()
 
@@ -262,28 +266,13 @@ class GSIServer:
     async def _handle_payload(self, payload: GSIPayload) -> None:
         new_state = payload.to_game_state()
 
-        if new_state.map is None:
+        curr_map = new_state.map
+        if curr_map is None:
             return
 
         # Identify which player sent this payload via the provider block
         provider_id = payload.provider_steamid
         if provider_id is None or provider_id not in self._player_ids:
-            return
-
-        # map end: fire event and stop — don't fire other events
-        if new_state.map.phase == MapPhase.GAMEOVER:
-            prev_state = self._states[provider_id]
-            prev_map = prev_state.map if prev_state else None
-            if prev_map is not None and prev_map.phase == MapPhase.LIVE:
-                await self._dispatch(
-                    Event.MAP_END, provider_id, prev_map, new_state.map
-                )
-            self._states[provider_id] = new_state
-            await self._dispatch(Event.STATE_UPDATE, provider_id, prev_state, new_state)
-            return
-
-        # Only process payloads during a live map (skip warmup, menu, etc.)
-        if new_state.map.phase != MapPhase.LIVE:
             return
 
         # After death, CS2 sends the spectated teammate's data — null it out
@@ -292,28 +281,39 @@ class GSIServer:
             new_state = new_state.model_copy(update={"player": None})
 
         prev_state = self._states[provider_id]
-        self._states[provider_id] = new_state
+        prev_map = prev_state.map if prev_state else None
 
+        # map end: store the state, then fire events and stop — don't fire others
+        if curr_map.phase == MapPhase.GAMEOVER:
+            self._states[provider_id] = new_state
+            await self._dispatch(Event.STATE_UPDATE, provider_id, prev_state, new_state)
+            if prev_map is not None and prev_map.phase == MapPhase.LIVE:
+                await self._dispatch(Event.MAP_END, provider_id, prev_map, curr_map)
+            return
+
+        # Only process payloads during a live map (skip warmup, menu, etc.)
+        if curr_map.phase != MapPhase.LIVE:
+            return
+
+        self._states[provider_id] = new_state
         await self._fire_events(provider_id, prev_state, new_state)
 
     async def _fire_events(
         self, player_id: str, prev: GameState | None, curr: GameState
     ) -> None:
+        assert curr.map is not None
         await self._dispatch(Event.STATE_UPDATE, player_id, prev, curr)
-        await self._handle_map_events(player_id, prev, curr)
+
+        prev_map = prev.map if prev else None
+        if _is_new_map(prev_map, curr.map):
+            await self._dispatch(Event.MAP_START, player_id, prev_map, curr.map)
+            # Nothing from another map is worth comparing against
+            prev = None
+            self._last_player[player_id] = None
+
         await self._handle_round_events(player_id, prev, curr)
         await self._handle_bomb_events(player_id, prev, curr)
-        await self._handle_player_events(player_id, prev, curr)
-
-    async def _handle_map_events(
-        self, player_id: str, prev: GameState | None, curr: GameState
-    ) -> None:
-        assert curr.map is not None
-        prev_map = prev.map if prev else None
-        # Fire on the first LIVE payload after warmup (prev is None) or after a
-        # previous map ended (prev_map.phase == GAMEOVER)
-        if prev_map is None or prev_map.phase == MapPhase.GAMEOVER:
-            await self._dispatch(Event.MAP_START, player_id, prev_map, curr.map)
+        await self._handle_player_events(player_id, curr)
 
     async def _handle_round_events(
         self, player_id: str, prev: GameState | None, curr: GameState
@@ -344,37 +344,38 @@ class GSIServer:
         elif prev_bomb == BombStatus.PLANTED and curr_bomb == BombStatus.EXPLODED:
             await self._dispatch(Event.BOMB_EXPLODED, player_id, prev_round, curr.round)
 
-    async def _handle_player_events(
-        self, player_id: str, prev: GameState | None, curr: GameState
-    ) -> None:
+    async def _handle_player_events(self, player_id: str, curr: GameState) -> None:
         if curr.player is None:
             return
 
-        prev_player = prev.player if prev else None
+        # Compare with the player's own last data, not the last payload, which
+        # is None while they spectate, so stats earned meanwhile still count
+        prev_player = self._last_player[player_id]
+        self._last_player[player_id] = curr.player
+        if prev_player is None:
+            return
 
-        prev_stats = prev_player.match_stats if prev_player else None
+        prev_stats = prev_player.match_stats
         curr_stats = curr.player.match_stats
 
-        if prev_stats is not None and curr_stats.kills > prev_stats.kills:
+        if curr_stats.kills > prev_stats.kills:
             await self._dispatch(
                 Event.LOCAL_PLAYER_KILL, player_id, prev_stats, curr_stats
             )
-        if prev_stats is not None and curr_stats.assists > prev_stats.assists:
+        if curr_stats.assists > prev_stats.assists:
             await self._dispatch(
                 Event.LOCAL_PLAYER_ASSIST, player_id, prev_stats, curr_stats
             )
-        if prev_stats is not None and curr_stats.mvps > prev_stats.mvps:
+        if curr_stats.mvps > prev_stats.mvps:
             await self._dispatch(
                 Event.LOCAL_PLAYER_MVP, player_id, prev_stats, curr_stats
             )
 
-        curr_health = curr.player.state.health
-        prev_health = prev_player.state.health if prev_player else None
-        if prev_health is not None and prev_health > 0 and curr_health == 0:
+        if prev_player.state.health > 0 and curr.player.state.health == 0:
             await self._dispatch(
                 Event.LOCAL_PLAYER_DEATH,
                 player_id,
-                prev_player.state if prev_player else None,
+                prev_player.state,
                 curr.player.state,
             )
 
@@ -390,3 +391,12 @@ class GSIServer:
                 )
 
         await asyncio.gather(*(_run(h) for h in self._handlers[event]))
+
+
+def _is_new_map(prev: MapState | None, curr: MapState) -> bool:
+    """Whether a live payload belongs to a different map than the last one."""
+    if prev is None or prev.phase == MapPhase.GAMEOVER:
+        return True
+    # A player who leaves a match early never sends a gameover payload. Within
+    # one map the name stays the same and the round count never goes down.
+    return curr.name != prev.name or curr.round < prev.round

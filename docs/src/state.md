@@ -38,4 +38,4 @@ Everything else is dropped, and the stored state stays as it was. That includes 
 
 ## Spectating After Death
 
-When the tracked player dies, CS2 moves their camera to a teammate, and its payloads start carrying that teammate's data in the `player` block. pygsi catches this by comparing the `player` block's SteamID with the `provider`'s, and when they differ, it sets `player` to `None`. While the player is dead and spectating, then, `state.player` is `None` and the local player events don't fire, but the map and round keep updating.
+When the tracked player dies, CS2 moves their camera to a teammate, and its payloads start carrying that teammate's data in the `player` block. pygsi catches this by comparing the `player` block's SteamID with the `provider`'s, and when they differ, it sets `player` to `None`. While the player is dead and spectating, then, `state.player` is `None` and the local player events don't fire, but the map and round keep updating. The same check applies to the `gameover` payload.
