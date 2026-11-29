@@ -35,27 +35,7 @@ class GSIServer:
 
 ## Event Decorators
 
-Each decorator takes an async handler, registers it, and returns it unchanged. [Events](../events.md) explains when each one fires.
-
-| Decorator | Handler signature |
-|---|---|
-| `on_round_start` | `(player_id: str, old: RoundState \| None, new: RoundState)` |
-| `on_round_end` | `(player_id: str, old: RoundState \| None, new: RoundState)` |
-| `on_bomb_planted` | `(player_id: str, old: RoundState \| None, new: RoundState)` |
-| `on_bomb_defused` | `(player_id: str, old: RoundState \| None, new: RoundState)` |
-| `on_bomb_exploded` | `(player_id: str, old: RoundState \| None, new: RoundState)` |
-| `on_map_start` | `(player_id: str, old: MapState \| None, new: MapState)` |
-| `on_map_end` | `(player_id: str, old: MapState \| None, new: MapState)` |
-| `on_local_player_kill` | `(player_id: str, old: PlayerMatchStats \| None, new: PlayerMatchStats)` |
-| `on_local_player_assist` | `(player_id: str, old: PlayerMatchStats \| None, new: PlayerMatchStats)` |
-| `on_local_player_mvp` | `(player_id: str, old: PlayerMatchStats \| None, new: PlayerMatchStats)` |
-| `on_local_player_death` | `(player_id: str, old: PlayerState \| None, new: PlayerState)` |
-| `on_state_update` | `(player_id: str, old: GameState \| None, new: GameState)` |
-
-Every handler returns `None`.
-
-> [!NOTE]
-> The decorators accept any async function, so a type checker won't catch a handler with the wrong signature. A mistake shows up at runtime instead, as an error in the log.
+Each event has a decorator, such as `on_round_start`, which registers an async handler and returns it unchanged. A handler takes `(player_id: str, old: T | None, new: T)` and returns `None`, where `T` depends on the event. [Events](../events.md) lists every event with its `T`.
 
 [FastAPI]: https://fastapi.tiangolo.com/
 [uvicorn]: https://www.uvicorn.org/

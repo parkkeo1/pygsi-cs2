@@ -2,7 +2,7 @@
 
 CS2 doesn't send events. Each payload is a snapshot of the game as it is right now, so pygsi works out the events itself by comparing each payload with the last one it stored for that player. When the round's phase was `freezetime` before and is `live` now, a round has started.
 
-Every event has a decorator on `GSIServer`, and every handler takes the same three arguments: the `player_id` the event is about, then `old` and `new`, the slice of state before and after the payload. Here are all of them:
+Every event has a decorator on `GSIServer`, and every handler takes the same three arguments: the `player_id` the event is about, then `old` and `new`, the slice of state before and after the payload. This table lists each event, when it fires, and the type of that slice:
 
 | Event | Fires when | `old` and `new` |
 |---|---|---|
@@ -19,11 +19,11 @@ Every event has a decorator on `GSIServer`, and every handler takes the same thr
 | `on_local_player_death` | The player's health drops to 0 | `PlayerState` |
 | `on_state_update` | Every payload pygsi stores | `GameState` |
 
-In each case, `new` has the type in the table and `old` is that type or `None`.
+In each case, `old` can also be `None`, which happens when pygsi has nothing to compare with yet.
 
 ## Handlers
 
-A handler has to be an `async def` function, and pygsi awaits it. Synchronous functions aren't supported. We can register as many handlers for one event as we like, and the decorator returns the function unchanged, so one function can handle several events:
+A handler is an `async def` function, and we can register as many of them for one event as we like. Because each decorator hands back the function it was given, we can also stack decorators to have one function handle several events:
 
 ```python
 from pygsi import GSIServer, RoundState
@@ -37,39 +37,33 @@ async def bomb_done(player_id: str, old: RoundState | None, new: RoundState) -> 
     print(f"The bomb is {new.bomb}")
 ```
 
-The rest of this chapter goes through the events in groups.
+Here, `bomb_done` runs when a planted bomb is either defused or explodes, and `new.bomb` tells us which.
 
 ## Rounds
 
-`on_round_start` fires when the round's phase becomes `live`. Usually that's the end of freeze time, but it also fires on the first payload pygsi sees during a live round, such as when we start the script in the middle of a match. In that case `old` is `None`.
+A round starts when its phase becomes `live`, and that's when `on_round_start` fires. Usually it's the end of freeze time, but if we start the script in the middle of a round, the first payload pygsi sees is already live, so the event fires then, with `old` set to `None`.
 
-`on_round_end` fires when the phase goes from `live` to `over`. By then, `new.winning_team` says who won the round.
+When the phase goes from `live` to `over`, `on_round_end` fires, and `new.winning_team` tells us who won.
 
 ## The Bomb
 
-`on_bomb_planted` fires when `round.bomb` becomes `planted`, which includes the first payload pygsi sees after a plant. `on_bomb_defused` and `on_bomb_exploded` fire only when the bomb was `planted` in the payload before, so if pygsi starts after a plant, it doesn't report how that bomb ends.
-
-These events come from the `round` component, so a player sees them for every bomb in their match, not only the ones they plant or defuse. CS2 doesn't say who planted or defused it.
+The bomb events fire for every bomb in the player's match, not only the ones the player plants or defuses. `on_bomb_planted` fires as soon as `round.bomb` becomes `planted`, even on the first payload pygsi sees. The other two are stricter, because they only fire when the payload before had a planted bomb. If pygsi starts after a plant, we won't hear how that bomb ends.
 
 ## Maps
 
-`on_map_start` fires on the first live payload of a map. That's either the first one pygsi sees for the player (`old` is `None`), or the first one after the last map ended (`old.phase` is `gameover`). Since pygsi ignores warmup, it fires when warmup ends, not when the map loads.
+pygsi ignores warmup, so `on_map_start` fires when warmup ends rather than when the map loads. More exactly, it fires on the first live payload pygsi sees for the player (with `old` set to `None`), and again on the first live payload after a map ends (with `old.phase` set to `gameover`).
 
-`on_map_end` fires when the map's phase goes from `live` to `gameover`, and `new` has the final score. A `gameover` payload fires only `on_map_end` and `on_state_update`, even if other things changed in the same payload.
+At the end of the map, the phase goes from `live` to `gameover`, which fires `on_map_end` with the final score in `new`. A `gameover` payload fires nothing else except `on_state_update`, even when other things changed in it.
 
 ## The Local Player
 
-The four `on_local_player_*` events are about the tracked player only, never the people they play with or against.
+The kill, assist, and MVP events watch the player's match totals in `PlayerMatchStats`, and they fire when one of those goes up. If two kills land in the same payload, we get one event, and `new.kills` is 2 higher than `old.kills`. Since these events need a payload before to compare with, they never fire on the first one pygsi sees.
 
-The kill, assist, and MVP events fire when that count in the player's `PlayerMatchStats` goes up. They compare match totals, so if two kills land in one payload, the event fires once and `new.kills` is 2 higher than `old.kills`. They also need a payload before to compare with, which means they never fire on the first payload pygsi sees.
-
-`on_local_player_death` fires when the player's health goes from above 0 to exactly 0. It doesn't fire again while they stay dead.
-
-CS2 doesn't tell a player who they killed or who killed them, so pygsi can't either.
+A death is when health goes from above 0 to exactly 0. `on_local_player_death` fires once for it and stays quiet while the player is dead.
 
 ## State Updates
 
-`on_state_update` fires for every payload pygsi stores, with the whole `GameState` before and after. It's the event to use when nothing else fits, for example to watch the player's money:
+When nothing else fits, we can use `on_state_update`, which fires for every payload pygsi stores and gets the whole `GameState` before and after. For example, here's a handler that prints the player's money:
 
 ```python
 from pygsi import GameState
@@ -85,7 +79,7 @@ async def money(player_id: str, old: GameState | None, new: GameState) -> None:
 
 ## Order
 
-One payload can set off several events at once, like the last kill of a round that also ends it. pygsi runs them in this order:
+One payload can set off several events, like the last kill of a round that also ends the round. In that case, pygsi runs them in this order:
 
 1. `on_state_update`
 2. `on_map_start`
@@ -93,4 +87,4 @@ One payload can set off several events at once, like the last kill of a round th
 4. The bomb events
 5. The local player events
 
-When an event has more than one handler, pygsi runs them at the same time with `asyncio.gather` and waits for all of them before it moves on to the next event. By the time any handler runs, `gsi.states` already holds the new state.
+Each event finishes before the next one starts. If an event has more than one handler, though, pygsi runs those handlers at the same time with `asyncio.gather` and waits for all of them. By the time a handler runs, `gsi.states` already holds the new state. The one exception is `on_map_end`, which runs before the `gameover` payload is stored and before its `on_state_update`.

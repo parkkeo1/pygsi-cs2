@@ -19,5 +19,5 @@ During a match, a player's own client sends nothing for these, so pygsi doesn't 
 - **Handlers must be async.** There's no support for plain `def` handlers.
 - **`run()` owns the event loop.** It calls `uvicorn.run`, which creates its own loop and blocks. To share a process with other async code, such as a Discord bot, you have to run pygsi in its own thread.
 - **The config file's `auth` block is ignored.** CS2 can send a token with each payload, but pygsi doesn't check it. Anyone who can reach the server can send it payloads, which is one more reason to bind to `127.0.0.1` when you can.
-- **Handler signatures aren't type-checked.** The decorators accept any async function (see [`GSIServer`](./gsi-server.md#event-decorators)).
+- **Handler signatures aren't type-checked.** The decorators accept any async function, so a handler with the wrong signature only shows up at runtime, as an error in the log.
 - **Nothing is saved.** State lives in memory and is gone when the process stops.

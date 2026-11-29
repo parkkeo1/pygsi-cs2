@@ -17,15 +17,13 @@ The payloads are long and arrive often, so the [example](https://github.com/park
 
 ## Errors in Handlers
 
-When a handler raises an exception, pygsi logs it with its traceback, and the other handlers and events for that payload still run. One broken handler doesn't stop the rest.
-
-A payload that isn't valid JSON or doesn't match the models is logged and dropped, and the stored state stays as it was.
+When a handler raises an exception, pygsi logs it with its traceback and carries on, so the other handlers and events for that payload still run. A payload that isn't valid JSON, or doesn't match the models, gets logged and dropped, and the stored state stays as it was.
 
 ## Slow Handlers
 
-pygsi runs the handlers for a payload before it answers CS2, and CS2 doesn't send its next payload until it has that answer. So while a handler is busy, no new updates arrive. If the handlers take longer than the `timeout` in the config file (5 seconds in ours), CS2 counts the request as failed and sends the full state again next time.
+pygsi runs the handlers for a payload before it answers CS2, and CS2 doesn't send its next payload until it has that answer, which means no new updates arrive while a handler is busy. If the handlers take longer than the `timeout` in the config file (5 seconds in ours), CS2 counts the request as failed and sends the full state again next time.
 
-So handlers should finish quickly. For slow work, like a request to a web API, we can start a task and return:
+Handlers should finish quickly for that reason. When one has slow work to do, like a request to a web API, it can start a task and return right away:
 
 ```python
 import asyncio

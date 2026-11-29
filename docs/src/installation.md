@@ -1,18 +1,12 @@
 # Installation and CS2 Setup
 
-Before pygsi can do anything, two things need to be in place: the package in your Python environment, and a config file that tells CS2 where to send its updates.
-
 ## Installing pygsi
 
-pygsi needs Python 3.11 or newer. On PyPI it's called `pygsi-cs2`, because the name `pygsi` was already taken, but you import it as `pygsi`:
+You'll need Python 3.11 or newer. On PyPI the package is called `pygsi-cs2`, because the name `pygsi` was already taken, but you import it as `pygsi`:
 
 ```sh
 pip install pygsi-cs2
-```
-
-Or, with uv:
-
-```sh
+# or
 uv add pygsi-cs2
 ```
 
@@ -29,7 +23,7 @@ CS2 looks for GSI config files in its `cfg` folder when it starts. Any file whos
 > [!WARNING]
 > CS:GO kept these files in `csgo/cfg/`, and CS2 doesn't read that folder anymore. If you installed CS2 in another Steam library folder, look under that folder's `steamapps/common/` instead.
 
-Here's the file:
+Here's what goes in the file:
 
 ```text
 "pygsi"
@@ -55,7 +49,7 @@ Here's the file:
 
 The `uri` is where CS2 sends its payloads. Port 4213 is pygsi's default, and `127.0.0.1` means the server runs on the same machine as the game. If it runs somewhere else, put that machine's address here.
 
-The timing settings are all in seconds:
+The four timing settings control how often CS2 sends updates, and they're all in seconds:
 
 | Setting | Meaning |
 |---|---|
@@ -66,7 +60,7 @@ The timing settings are all in seconds:
 
 Lower `buffer` and `throttle` if events arrive too late for what you're building.
 
-The `data` block picks which parts of the game state CS2 sends. pygsi reads these seven:
+The `data` block picks which parts of the game state CS2 sends:
 
 | Component | What CS2 sends |
 |---|---|
@@ -85,5 +79,3 @@ CS2 only reads these files when it starts, so restart it after you add or change
 ## Your SteamID64
 
 pygsi tracks players by their _SteamID64_, the 17-digit number that starts with `7656`. To find yours, type `status` in the CS2 console, or look yourself up on [steamid.io](https://steamid.io).
-
-With that, you're ready for the [Quick Start](./quick-start.md).

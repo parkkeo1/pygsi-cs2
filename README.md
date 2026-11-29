@@ -8,10 +8,6 @@ A Python library to interface with CS2's [Game State Integration](https://develo
 
 pygsi runs the server that CS2 sends its game state to while you play. It parses each payload into typed Pydantic models, keeps the latest state for each player it tracks, and calls your async handlers when something happens, like a round starting, the bomb being planted, or a kill. It's built for players in a match, one or several at once, not for spectators or observers.
 
-## Status
-
-pygsi is in active development, so expect breaking changes between minor versions before 1.0.
-
 ## Getting Started
 
 pygsi needs Python 3.11 or newer. It's called `pygsi-cs2` on PyPI, and you import it as `pygsi`:
