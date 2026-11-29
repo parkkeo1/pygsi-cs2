@@ -10,7 +10,6 @@ Each fact carries a source tag:
 - **[M]** [mverissimo/counter-strike-2-gsi][mverissimo], the TypeScript library, read from `packages/types/src/schema/index.ts`.
 - **[Z]** [alebcj/cs2-gsi-z][cs2-gsi-z], the TypeScript library linked from Valve's page, read from `src/constants/enums.ts` and its differs.
 - **[B]** u/Bkid's [Game State Integration: A Very Large and In-Depth Explanation][bkid] on r/GlobalOffensive (2019, CS:GO). It's the most detailed community write-up, built from captured payloads, with examples of `previously` and `added`.
-- **[R]** Other Reddit posts and comments, including the replies to [B].
 
 Where sources disagree, the entry says so. Anything with only [A], [M], or [Z] behind it hasn't been seen in a payload pygsi captured.
 
@@ -67,7 +66,7 @@ payload
 
 ## 1. The Config File
 
-CS2 reads every file named `gamestate_integration_<name>.cfg` in `game/csgo/cfg/` when it starts, and sends to each one it finds [V]. A file with a UTF-8 BOM doesn't load, and the console says which files did load [V]. Emptying the file (or leaving a single space) turns that integration off, and peripheral software that checks only for the file's existence won't recreate it [R].
+CS2 reads every file named `gamestate_integration_<name>.cfg` in `game/csgo/cfg/` when it starts, and sends to each one it finds [V]. A file with a UTF-8 BOM doesn't load, and the console says which files did load [V].
 
 ```text
 "name"
@@ -124,7 +123,7 @@ Valve's list, checked in 2018 [V]. Components marked observer-only send data onl
 | `allgrenades` | Every grenade and inferno flame | Observer-only |
 | `tournamentdraft` | Tournament pick and ban state | Unknown, only in [A] |
 
-Players don't get the bomb timer, because people used it to decide whether a defuse was possible [R]. Several replies to [B] say Valve also delays the `round` data a player's client sends by a random amount, so `round.bomb` can't serve as a timer, while observers get it without delay [R]. [B] itself says the random offset was dropped once these components became observer-only, so treat the delay as unconfirmed. A player in a match never gets other players' positions, weapons, or money [R].
+A player in a match gets no bomb timer (`bomb` and `phase_countdowns`) and no data on other players (`allplayers_*`) [V][B].
 
 ## 2. The Payload
 
@@ -206,7 +205,7 @@ With `player_id` on, a client that's spectating gets the **spectated** player he
 | `flashed`, `smoked`, `burning` | int | 0 to 255 [A][B]. `burning` is 255 while on fire and then counts down to 0 after leaving the fire [B]. |
 | `money` | int | 0 to 16000 in competitive [B] |
 | `round_kills`, `round_killhs` | int | Kills and headshot kills this round |
-| `round_totaldmg` | int | Damage dealt this round. Valve fixed missing flashbang and damage data in the 2023-10-17 update [R]. Not in pygsi's payloads. |
+| `round_totaldmg` | int | Damage dealt this round. [A][M]. Not in pygsi's payloads. |
 | `equip_value` | int | |
 | `health_c4_preview` | int | [A] only |
 
@@ -238,7 +237,7 @@ Several numbers here arrive as strings, such as `countdown`, `phase_ends_in`, an
 - **Spectating after death.** Once the player dies, `player` switches to the teammate they're watching, while `provider` stays the same [F].
 - **Round counter.** `map.round` goes up the moment a round is `over`, not when the next one starts [F].
 - **Bots** have short numeric IDs [F].
-- **No kill feed.** Nothing says who killed whom, with what, or how. Readers of [B] asked for exactly that, and nobody found a way [R].
+- **No kill feed.** No component says who killed whom, with what, or how [V].
 - **Community servers** can send fields with different types, such as team values as strings [F].
 
 ## 4. Sources
@@ -248,10 +247,6 @@ Several numbers here arrive as strings, such as `countdown`, `phase_ends_in`, an
 - [M] mverissimo/counter-strike-2-gsi: https://github.com/mverissimo/counter-strike-2-gsi
 - [Z] alebcj/cs2-gsi-z: https://github.com/alebcj/cs2-gsi-z
 - [B] u/Bkid's in-depth explanation (2019): https://www.reddit.com/r/GlobalOffensive/comments/cjhcpy/game_state_integration_a_very_large_and_indepth/
-- [R] Replies to [B] about the random delay on player data: https://www.reddit.com/r/GlobalOffensive/comments/cjhcpy/game_state_integration_a_very_large_and_indepth/evf1dnp/ and https://www.reddit.com/r/GlobalOffensive/comments/cjhcpy/game_state_integration_a_very_large_and_indepth/evfqfs7/
-- [R] CS2 release notes for 2023-10-17 (GSI flashbang and damage fix): https://www.reddit.com/r/cs2/comments/17ab41g/release_notes_for_10172023/
-- [R] Bomb timer and other players' data aren't available to players: https://www.reddit.com/r/counterstrike2/comments/1fac2dy/what_are_the_rules_regarding_cheating_actually/lltk61t/ and https://www.reddit.com/r/counterstrike2/comments/1fac2dy/what_are_the_rules_regarding_cheating_actually/lltrljs/
-- [R] Emptying a cfg file turns GSI off: https://www.reddit.com/r/GlobalOffensive/comments/1gvbnw4/ipc_calls_when_cs2_is_open/ly24dul/
 
 [valve]: https://developer.valvesoftware.com/wiki/Counter-Strike:_Global_Offensive_Game_State_Integration
 [valve-archive]: https://web.archive.org/web/2025/https://developer.valvesoftware.com/wiki/Counter-Strike:_Global_Offensive_Game_State_Integration
