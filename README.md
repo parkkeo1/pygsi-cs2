@@ -4,11 +4,9 @@
 [![CI](https://github.com/parkkeo1/pygsi-cs2/actions/workflows/ci.yml/badge.svg)](https://github.com/parkkeo1/pygsi-cs2/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/pypi/l/pygsi-cs2?cacheSeconds=3600)](https://github.com/parkkeo1/pygsi-cs2/blob/main/LICENSE)
 
-A Python library to interface with CS2's [Game State Integration](https://developer.valvesoftware.com/wiki/Counter-Strike:_Global_Offensive_Game_State_Integration) (GSI).
+A Python library for reacting to live Counter-Strike 2 matches through [Game State Integration][gsi] (GSI). pygsi runs the server that CS2 sends its game state to, and calls async handlers when something happens in the match, like a kill, a bomb plant, or the end of a round. It keeps typed state for each player, and one server can track several players at once.
 
-During a match, CS2 sends its game state over HTTP to a server, and pygsi is that server. It parses each payload into typed Pydantic models and keeps the latest state for each tracked player. When something happens in the game, like a round starting, the bomb being planted, or a kill, it calls the async handlers registered for it.
-
-pygsi is built for players in a match, one or several at once. It isn't built for spectators or observers.
+pygsi is for players in a match. It doesn't support spectators or observers.
 
 ## Getting Started
 
@@ -64,6 +62,7 @@ The tests don't need the game. They replay real CS2 payloads from a practice mat
 
 [MIT](https://github.com/parkkeo1/pygsi-cs2/blob/main/LICENSE)
 
+[gsi]: https://developer.valvesoftware.com/wiki/Counter-Strike:_Global_Offensive_Game_State_Integration
 [book]: https://parkkeo1.github.io/pygsi-cs2/
 [setup]: https://parkkeo1.github.io/pygsi-cs2/installation.html
 [quick-start]: https://parkkeo1.github.io/pygsi-cs2/quick-start.html
