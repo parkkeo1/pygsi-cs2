@@ -4,7 +4,7 @@ All notable changes to pygsi-cs2 are in this file. The format follows [Keep a Ch
 
 ## Unreleased
 
-## 0.1.0
+## 0.1.0 - 2026-11-28
 
 The first release on PyPI.
 
