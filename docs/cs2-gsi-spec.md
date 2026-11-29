@@ -1,84 +1,85 @@
 # CS2 Game State Integration Spec
 
-Valve has never published a spec for CS2. The only official document is [the CS:GO wiki page][valve], and CS2 kept the same mechanism and config format. This spec puts that page together with what CS2 actually sends, as seen in pygsi's captured payloads and in the most complete community libraries. Its structure follows [antonpup/CounterStrike2GSI][antonpup], the most thorough of them.
+Valve has never published a spec for CS2. The only official document is [Valve's CS:GO page][valve], and CS2 kept the same mechanism and config format. This spec takes that page and checks it against payloads CS2 actually sent.
 
-Each fact carries a source tag:
+Each fact is tagged with its evidence:
 
-- **[V]** [Valve's wiki page][valve], read from an [Internet Archive snapshot][valve-archive] because the live page blocks automated clients.
-- **[F]** Real CS2 payloads in pygsi's `tests/fixtures.json`, captured in a practice match (`provider.version` 14141).
-- **[A]** [antonpup/CounterStrike2GSI][antonpup], the C# library, read from its node source files.
-- **[M]** [mverissimo/counter-strike-2-gsi][mverissimo], the TypeScript library, read from `packages/types/src/schema/index.ts`.
-- **[Z]** [alebcj/cs2-gsi-z][cs2-gsi-z], the TypeScript library linked from Valve's page, read from `src/constants/enums.ts` and its differs.
-- **[B]** u/Bkid's [Game State Integration: A Very Large and In-Depth Explanation][bkid] on r/GlobalOffensive (2019, CS:GO). It's the most detailed community write-up, built from captured payloads, with examples of `previously` and `added`.
+- **[V]** [Valve's page][valve]. It's written for CS:GO, and the live page blocks automated clients, so it was read through the [Internet Archive][valve-archive].
+- **[C]** Payloads captured from CS2, in pygsi's `tests/fixtures.json`. They come from a practice match against bots on `de_dust2` (`provider.version` 14141), plus one payload from a community server. The `previously` and `added` blocks were stripped before they were saved.
+- **[B]** u/Bkid's [Game State Integration: A Very Large and In-Depth Explanation][bkid] (2019), a detailed write-up built from payloads captured in CS:GO. Much of CS:GO's GSI carried over unchanged, so it's the guide where CS2 data is missing, but each [B] fact still needs a CS2 payload to confirm it.
 
-Where sources disagree, the entry says so. Anything with only [A], [M], or [Z] behind it hasn't been seen in a payload pygsi captured.
+When sources disagree, the captured payloads and pygsi's tested behavior win, then Valve, then [B]. Anything not confirmed in CS2 is marked _open_ and listed under [Open Items](#4-open-items). Where [B] covers an open item, it's the expected answer. Anything that only other GSI implementations suggest is listed as a lead to check, not as a fact.
 
 ## Structure
 
-Every block a payload can have, by JSON key. Blocks marked _(observer)_ only carry data for a client that's spectating, watching GOTV, or watching a demo.
+These are the keys a payload can have. Fields marked [C] have been seen in a CS2 payload. The others come from Valve's descriptions of the components.
 
 ```text
 payload
-+-- auth                         (only with an auth block in the config)
-|   +-- token
-+-- provider
++-- auth                           [V] only with an "auth" block in the config
++-- provider                       [C]
 |   +-- name, appid, version, steamid, timestamp
-+-- map
-|   +-- mode, name, phase, round
-|   +-- team_ct
++-- map                            [C]
+|   +-- mode, name, phase, round, num_matches_to_win_series
+|   +-- team_ct, team_t
 |   |   +-- score, name, flag, consecutive_round_losses,
 |   |       timeouts_remaining, matches_won_this_series
-|   +-- team_t
-|   |   +-- ...
-|   +-- num_matches_to_win_series
-|   +-- current_spectators, souvenirs_total
-|   +-- round_wins               (with map_round_wins)
-|       +-- "1", "2", ... -> win condition
-+-- round
+|   +-- round_wins                 [C] with map_round_wins
+|       +-- "1", "2", ...
++-- round                          [C]
 |   +-- phase, bomb, win_team
-+-- player
-|   +-- steamid, name, clan, observer_slot, team, activity
-|   +-- state                    (with player_state)
-|   |   +-- health, armor, helmet, defusekit, flashed, smoked, burning,
-|   |       money, round_kills, round_killhs, round_totaldmg, equip_value
-|   +-- weapons                  (with player_weapons)
++-- player                         [C]
+|   +-- steamid, name, observer_slot, team, activity
+|   +-- clan                       [V] open
+|   +-- state                      [C] with player_state
+|   |   +-- health, armor, helmet, flashed, smoked, burning, money,
+|   |       round_kills, round_killhs, equip_value
+|   +-- weapons                    [C] with player_weapons
 |   |   +-- weapon_0, weapon_1, ...
 |   |       +-- name, paintkit, type, state,
 |   |           ammo_clip, ammo_clip_max, ammo_reserve
-|   +-- match_stats              (with player_match_stats)
-|   |   +-- kills, assists, deaths, mvps, score
-|   +-- spectarget, position, forward   (observer)
-+-- allplayers                   (observer)
-|   +-- <steamid> -> same shape as player
-+-- bomb                         (observer)
-|   +-- state, position, player, countdown
-+-- phase_countdowns             (observer)
-|   +-- phase, phase_ends_in
-+-- grenades                     (observer, from allgrenades)
-|   +-- <id>
-|       +-- owner, position, velocity, lifetime, type, effecttime, flames
-+-- tournamentdraft              ([A] only)
-|   +-- state, eventid, stageid, teamid1, teamid2,
-|       event, stage, team1, team2
-+-- previously                   (old values of what changed)
-+-- added                        (new keys, each set to true)
+|   +-- match_stats                [C] with player_match_stats
+|       +-- kills, assists, deaths, mvps, score
++-- allplayers, bomb, phase_countdowns, grenades
+|                                  [V] observer-only, open
++-- previously                     [V] old values of what changed
++-- added                          [V] keys that weren't there before
 ```
 
 ## 1. The Config File
 
-CS2 reads every file named `gamestate_integration_<name>.cfg` in `game/csgo/cfg/` when it starts, and sends to each one it finds [V]. A file with a UTF-8 BOM doesn't load, and the console says which files did load [V].
+CS2 reads every file named `gamestate_integration_<name>.cfg` in `game/csgo/cfg/` when it starts, and sends updates to each one [V][C]. A file saved with a UTF-8 BOM doesn't load, and the console lists the files that did [V].
+
+Valve's sample for a player's own client [V]:
 
 ```text
-"name"
+"Console Sample v.1"
 {
-  "uri"       "http://127.0.0.1:3000"
-  "timeout"   "5.0"
-  "buffer"    "0.1"
-  "throttle"  "0.5"
-  "heartbeat" "60.0"
-  "auth"   { "token" "CCWJu64ZV3JHDT8hZc" }
-  "output" { "precision_time" "3"  "precision_position" "1"  "precision_vector" "3" }
-  "data"   { "provider" "1"  "map" "1"  ... }
+ "uri" "http://127.0.0.1:3000"
+ "timeout" "5.0"
+ "buffer"  "0.1"
+ "throttle" "0.5"
+ "heartbeat" "60.0"
+ "auth"
+ {
+   "token" "CCWJu64ZV3JHDT8hZc"
+ }
+ "output"
+ {
+   "precision_time" "3"
+   "precision_position" "1"
+   "precision_vector" "3"
+ }
+ "data"
+ {
+   "provider"            "1"
+   "map"                 "1"
+   "round"               "1"
+   "player_id"           "1"
+   "player_state"        "1"
+   "player_weapons"      "1"
+   "player_match_stats"  "1"
+ }
 }
 ```
 
@@ -86,171 +87,205 @@ CS2 reads every file named `gamestate_integration_<name>.cfg` in `game/csgo/cfg/
 
 | Key | Default | Meaning |
 |---|---|---|
-| `uri` | none | Where the game sends POST requests. For `https`, the Steam client uses TLS and validates the certificate. |
-| `timeout` | 1.1 s | How long the game waits for a response. On a timeout, the request counts as failed, and the next one carries the full state without any deltas. |
+| `uri` | none | Where the game sends its POST requests. For an `https` URI, the Steam client uses TLS and validates the server's certificate. |
+| `timeout` | 1.1 s | How long the game waits for a response. After a timeout, the request counts as failed, and the next one sends the full state with no deltas. |
 | `buffer` | 0.1 s | After a change, the game collects more changes for this long and reports them together. `0.0` turns buffering off. |
 | `throttle` | 1.0 s | The game sends nothing for at least this long after a 2xx response. |
-| `heartbeat` | 30.0 s [B] | The game sends a request this long after the last 2xx response, even if nothing changed. Valve gives no default. |
+| `heartbeat` | not given | The game sends a request this long after the last 2xx response, even if nothing changed. |
 
-The game expects a 2xx response, and **it doesn't send the next request while one is still in flight** [V]. Valve's page doesn't say what happens after a non-2xx response beyond counting the request as failed. If an endpoint never sees `previously` or `added` blocks, the game is probably treating every request as failed [V].
+The game expects a 2xx response, and it doesn't send a new request while one is still in flight [V]. Valve doesn't say what a non-2xx response does, beyond counting the request as failed. If an endpoint never sees a `previously` or `added` block, the game is probably treating every request as failed [V].
 
 ### auth [V]
 
-Optional. Every field in the `auth` block is sent as a JSON string field, in an `auth` object in each payload. The key doesn't have to be `token`, since any keys are passed through [B], but `{"token": "..."}` is the usual form [M]. Valve recommends SSL when the block is used.
+Optional. Each field in the config's `auth` block is sent to the endpoint as a JSON string field, so the endpoint can check where the payload came from. Valve recommends `https` when you use it. _Open._
 
 ### output [V]
 
-Optional. Sets the number of digits after the decimal point: `precision_time` for durations (countdown, lifetime, effecttime), `precision_position` for positions, and `precision_vector` for vectors such as velocity and forward.
+Optional. Sets how many digits after the decimal point the game sends: `precision_time` for durations such as countdowns and lifetimes, `precision_position` for positions, and `precision_vector` for vectors such as velocity and forward direction.
 
 ### data Components
 
-Valve's list, checked in 2018 [V]. Components marked observer-only send data only to a client that's spectating, watching GOTV, or watching a demo:
+Each component turns on one part of the payload. Valve's list [V]:
 
-| Component | Content | Players get it? |
+| Component | What it adds | Who gets it |
 |---|---|---|
-| `provider` | The client sending the payload | Yes |
-| `map` | Mode, name, phase, round count, team stats | Yes |
-| `map_round_wins` | `map.round_wins`, the history of round results | Yes |
-| `round` | Round phase, bomb state, winning team | Yes |
-| `player_id` | Name, SteamID, clan tag, observer slot, team | Yes |
-| `player_state` | Health, armor, flashes, money, and so on | Yes |
-| `player_weapons` | The weapons the player has, with ammo and state | Yes |
-| `player_match_stats` | Kills, assists, deaths, MVPs, score | Yes |
-| `player_position` | Position and forward direction of the spectated player | Observer-only |
-| `allplayers_id`, `allplayers_state`, `allplayers_match_stats`, `allplayers_weapons`, `allplayers_position` | The `player_*` data for everyone | Observer-only |
-| `bomb` | Bomb position, carrier, state, countdown | Observer-only |
-| `phase_countdowns` | Time left in the current phase | Observer-only |
-| `allgrenades` | Every grenade and inferno flame | Observer-only |
-| `tournamentdraft` | Tournament pick and ban state | Unknown, only in [A] |
+| `provider` | The client sending the payload | Everyone |
+| `map` | Mode, map, phase, and score | Everyone |
+| `map_round_wins` | How each round so far was won | Everyone |
+| `round` | Round phase, bomb state, round winner | Everyone |
+| `player_id` | Name, SteamID, clan tag, observer slot, team | Everyone |
+| `player_state` | Health, armor, flashes, kills this round, and so on | Everyone |
+| `player_weapons` | Equipped weapons, ammo, and weapon state | Everyone |
+| `player_match_stats` | Kills, assists, deaths, MVPs, score | Everyone |
+| `player_position` | Position and forward direction of the spectated player | Observers only |
+| `allplayers_id`, `allplayers_state`, `allplayers_match_stats`, `allplayers_weapons`, `allplayers_position` | The `player_*` data for every player | Observers only |
+| `bomb` | Where the bomb is, who's carrying it, whether it's dropped | Observers only |
+| `phase_countdowns` | Time left in the current phase, and which phase | Observers only |
+| `allgrenades` | Every grenade's owner, position, velocity, type, lifetime, and effect time | Observers only |
 
-A player in a match gets no bomb timer (`bomb` and `phase_countdowns`) and no data on other players (`allplayers_*`) [V][B].
+An observer is a client that's spectating a match, watching GOTV, or watching a demo. A player in a match gets nothing from the observer-only components, which means no bomb timer and no data on other players [V].
 
 ## 2. The Payload
 
-Each request is an HTTP POST with a JSON body. It holds the **full** current state of every subscribed component, plus two delta blocks computed against the last payload that got a 2xx response [V]:
+Each request is an HTTP POST with a JSON body. It holds the full current state of every component in the config, plus two blocks computed against the last payload that got a 2xx response [V]:
 
-- `previously` holds the old values of whatever changed, and only those. If only `flashed` changed, `previously` is `{"player": {"state": {"flashed": 24}}}` [B].
-- `added` marks the fields that are new since the old state, with `true` in place of the value, such as `{"player": {"clan": true}}` or `{"map": {"round_wins": {"19": true}}}` [B].
+- `previously` holds the old values of the data that changed.
+- `added` holds the root fields that are in the new state but weren't in the old one.
 
-A change to `provider.timestamp` alone doesn't count as a change, so a config with only `provider` gets one payload per heartbeat [B].
+A component with no data at the moment is left out [C]. In the main menu, for example, a payload has `provider` and a `player` with only `steamid`, `name`, and `activity`. During warmup, there's a `map` but no `round` [C].
 
-A component the client has no data for is left out. For example, `map`, `round`, and most of `player` are missing in the main menu [F].
+### provider [C]
 
-Top-level blocks: `provider`, `auth`, `map`, `round`, `player`, `allplayers`, `bomb`, `grenades` (from `allgrenades`), `phase_countdowns`, `tournamentdraft`, `previously`, `added` [V][A][M].
-
-### provider [F]
-
-| Field | Type | Notes |
+| Field | Type | Seen in CS2 |
 |---|---|---|
-| `name` | string | `"Counter-Strike: Global Offensive"`, even in CS2 [F] |
+| `name` | string | `"Counter-Strike: Global Offensive"`, unchanged in CS2 |
 | `appid` | int | `730` |
-| `version` | int | The game build, such as `14141` |
-| `steamid` | string | The SteamID64 of the client that sent the payload. It never changes while spectating. |
+| `version` | int | `14141` |
+| `steamid` | string | The SteamID64 of the client that sent the payload. It stays the same while the player spectates someone else. |
 | `timestamp` | int | Unix time in seconds |
 
-### map [F]
+### map [C]
 
-| Field | Type | Notes |
+| Field | Type | Seen in CS2 |
 |---|---|---|
-| `mode` | string | See the enum below |
-| `name` | string | Such as `de_dust2`. Workshop maps have their own names [M]. |
-| `phase` | string | `warmup`, `live`, `intermission`, `gameover` [V][F] |
-| `round` | int | Rounds finished so far. It's 0 in the first round, goes up as soon as a round is `over`, and equals the total at `gameover` [F]. [B] calls it the current round number, which is off by one during a round. |
+| `mode` | string | `competitive`. Other modes are _open_. |
+| `name` | string | `de_dust2` |
+| `phase` | string | `warmup`, `live`, `gameover`. Valve also lists `intermission`, for halftime [V], which is _open_. |
+| `round` | int | The number of rounds already finished. It's `0` in the first round and goes up as soon as a round's phase becomes `over`. At `gameover` it equals the total rounds played. |
+| `num_matches_to_win_series` | int | `0` |
 | `team_ct`, `team_t` | object | See below |
-| `num_matches_to_win_series` | int | `0` outside a series [F] |
-| `round_wins` | object | Only with `map_round_wins`. Keys are round numbers starting at `"1"`, and values are win conditions. |
-| `current_spectators` | int | Optional [M][Z] |
-| `souvenirs_total` | int | Optional [M][Z] |
+| `round_wins` | object | Only with `map_round_wins`. The keys are round numbers starting at `"1"`. |
 
-Team objects [F]: `score` (int), `name` (string, such as `"CounterTerrorists"`, or a team name in tournaments), `flag` (a country code such as `"us"`), `consecutive_round_losses` (int), `timeouts_remaining` (int), and `matches_won_this_series` (int). Community servers have sent some of these as strings instead of ints.
+Each team object has these fields:
 
-`map.mode` values: `casual`, `competitive`, `deathmatch`, `wingman` (`scrimcomp2v2` in older versions), `custom`, `workshop`, `gungameprogressive` (Arms Race), `new_user_training`, `retakes`, `survival`, `coopmission`, `skirmish`, `training`, `cooperative` [A][M][Z]. Only `competitive` is confirmed in pygsi's payloads [F].
-
-`round_wins` values: `ct_win_elimination`, `ct_win_defuse`, `ct_win_time`, `ct_win_rescue`, `t_win_elimination`, `t_win_bomb`, `t_win_time` [A][F]. [M] also lists `t_win_bomb_elimination`.
-
-### round
-
-| Field | Type | Notes |
+| Field | Type | Seen in CS2 |
 |---|---|---|
-| `phase` | string | `freezetime`, `live`, `over` [V][F]. `freezetime` also covers team timeouts [B]. [M] also allows `warmup`, `intermission`, and `gameover`, which isn't confirmed. |
-| `bomb` | string | Only present once planted: `planted`, `exploded`, `defused` [V][F] |
-| `win_team` | string | `CT` or `T`, present once the phase is `over` [F] |
+| `score` | int | Rounds won |
+| `name` | string | `"CounterTerrorists"`, `"Terrorists"` |
+| `flag` | string | A country code, such as `"us"` or `"de"` |
+| `consecutive_round_losses` | int | |
+| `timeouts_remaining` | int | `1` |
+| `matches_won_this_series` | int | `0` |
 
-### player
+`name` and `flag` are strings, and the other team fields are ints. The community-server payload has the same shape and types as the practice-match ones [C].
 
-With `player_id` on, a client that's spectating gets the **spectated** player here, not itself, and `provider.steamid` is the only reliable way to tell [F]. Bots have short IDs such as `"503"`, not SteamID64s [F].
+The `round_wins` values seen so far are `ct_win_elimination`, `t_win_elimination`, and `t_win_bomb`. Other win conditions, such as a defuse or the timer running out, are _open_.
 
-| Field | Type | Notes |
+### round [C]
+
+| Field | Type | Seen in CS2 |
+|---|---|---|
+| `phase` | string | `freezetime`, `live`, `over` |
+| `bomb` | string | `planted`, `exploded`. Left out until the bomb is planted. Valve also lists `defused` [V], which is _open_. |
+| `win_team` | string | `CT` or `T`. Present once the phase is `over`. |
+
+### player [C]
+
+After the player dies, CS2 fills `player` with the data of the teammate they're spectating, while `provider.steamid` stays theirs. The only way to tell is to compare `player.steamid` with `provider.steamid` [C]. Bots have short IDs such as `"503"`, not SteamID64s [C].
+
+| Field | Type | Seen in CS2 |
 |---|---|---|
 | `steamid` | string | |
 | `name` | string | |
-| `clan` | string | The clan tag. Left out when the player has none [B]. |
-| `observer_slot` | int | The key to press to watch this player, numbered 1 to 9, then 0 [B]. [B] says it only appears while spectating, but pygsi's payloads have it for the local player too [F]. |
-| `team` | string | `CT` or `T` |
-| `activity` | string | What the client itself is doing, even while spectating: `playing`, `menu`, or `textinput` (the console) [B][F] |
-| `xpoverload` | int | [A] only |
-| `state` | object | With `player_state` |
-| `weapons` | object | With `player_weapons` |
-| `match_stats` | object | With `player_match_stats` |
-| `spectarget`, `position`, `forward` | string | Observer-only. Vectors arrive as `"x, y, z"` strings [A][M]. |
+| `observer_slot` | int | Present for the local player as well as a spectated teammate, such as `5` and `9`. |
+| `team` | string | `T`. `CT` hasn't been captured in this field yet, though it appears in `round.win_team`. |
+| `activity` | string | `playing`, `menu`. [B] adds `textinput`, for the console, which is _open_. |
+| `clan` | string | The clan tag [V]. _Open._ |
 
-`player.state`:
+`player.state`, with `player_state`:
 
-| Field | Type | Notes |
+| Field | Type | Seen in CS2 |
 |---|---|---|
-| `health` | int | 0 to 100 |
-| `armor` | int | 0 to 100 |
-| `helmet` | bool | |
-| `defusekit` | bool | Only present for CTs that have one [A]. [M] spells it `defuse_kit`, which isn't confirmed. |
-| `flashed`, `smoked`, `burning` | int | 0 to 255 [A][B]. `burning` is 255 while on fire and then counts down to 0 after leaving the fire [B]. |
-| `money` | int | 0 to 16000 in competitive [B] |
-| `round_kills`, `round_killhs` | int | Kills and headshot kills this round |
-| `round_totaldmg` | int | Damage dealt this round. [A][M]. Not in pygsi's payloads. |
-| `equip_value` | int | |
-| `health_c4_preview` | int | [A] only |
+| `health` | int | `0` to `100` |
+| `armor` | int | `0` seen |
+| `helmet` | bool | `false` seen |
+| `flashed` | int | `0` seen. How flashed the player is. |
+| `smoked` | int | `0` seen. How far inside a smoke the player is. |
+| `burning` | int | `0` seen. How much the player is burning. |
+| `money` | int | |
+| `round_kills` | int | Kills this round |
+| `round_killhs` | int | Headshot kills this round |
+| `equip_value` | int | The value of everything the player has |
 
-`player.weapons` is an object with keys `weapon_0`, `weapon_1`, and so on [F]. Each weapon has:
+Ranges for `flashed`, `smoked`, and `burning` aren't in Valve's page and haven't been measured yet.
 
-| Field | Type | Notes |
+`player.weapons`, with `player_weapons`, is an object with the keys `weapon_0`, `weapon_1`, and so on. Each weapon has:
+
+| Field | Type | Seen in CS2 |
 |---|---|---|
-| `name` | string | Such as `weapon_ak47`, `weapon_knife_t`, `weapon_c4` [F] |
-| `paintkit` | string | The skin, or `default` [F] |
-| `type` | string | `Knife`, `Pistol`, `Rifle`, `Grenade`, `C4` [F]. Also `Submachine Gun`, `Machine Gun`, `Shotgun`, `SniperRifle`, `StackableItem`, `Tablet`, `Fists`, `Breach Charge`, `Melee`, `Taser` [A][M][Z]. The libraries disagree on spacing, so match these loosely. |
-| `state` | string | `active`, `holstered`, `reloading` [F] |
-| `ammo_clip`, `ammo_clip_max`, `ammo_reserve` | int | Knives have none of these. Grenades only have `ammo_reserve`, the count held [B][F]. |
+| `name` | string | `weapon_ak47`, `weapon_deagle`, `weapon_glock`, `weapon_knife_t`, `weapon_c4`, `weapon_smokegrenade` |
+| `paintkit` | string | The skin's internal name, such as `cu_desert_eagle_corroden`, or `default` |
+| `type` | string | `Rifle`, `Pistol`, `Knife`, `Grenade`, `C4` |
+| `state` | string | `active`, `holstered`, `reloading` |
+| `ammo_clip` | int | Rounds in the magazine. Left out for knives, grenades, and the C4. |
+| `ammo_clip_max` | int | Magazine size, left out in the same cases. |
+| `ammo_reserve` | int | Reserve ammo. A grenade has this field and nothing else about ammo. |
 
-`player.match_stats` [F]: `kills`, `assists`, `deaths`, `mvps`, `score`, all ints.
+`player.match_stats`, with `player_match_stats`: `kills`, `assists`, `deaths`, `mvps`, `score`, all ints.
 
-### Observer-Only Blocks [A][M]
+### Observer-Only Blocks
 
-- `allplayers`: an object keyed by SteamID64, each value a `player` object.
-- `bomb`: `state` (`carried`, `dropped`, `planting`, `planted`, `defusing`, `defused`, `exploded`), `position` (string), `player` (SteamID64 of the carrier, planter, or defuser, sent as a bare number in [B]'s examples), and `countdown` (string seconds: time to plant while `planting`, to explode while `planted`, and to defuse while `defusing`) [B].
-- `phase_countdowns`: `phase` (`freezetime`, `live`, `over`, `bomb`, `defuse`, `warmup`, `timeout_t`, `timeout_ct`, and `paused` per [A]) and `phase_ends_in` (string seconds).
-- `grenades`: keyed by grenade ID, each with `owner`, `position`, `velocity`, `lifetime`, `type` (`frag`, `flashbang`, `smoke`, `decoy`, `firebomb`, `inferno`), `effecttime`, and `flames` for infernos.
+Valve names these blocks and what they contain, but none of them has been captured from CS2, so their exact fields aren't known yet [V]:
 
-Several numbers here arrive as strings, such as `countdown`, `phase_ends_in`, and `lifetime` [M].
+- `allplayers`: the `player_*` data for every player.
+- `bomb`: the bomb's position, its carrier, and whether it's dropped.
+- `phase_countdowns`: the time left in the current phase and which phase it is.
+- `grenades`, from `allgrenades`: each grenade's owner, position, velocity, type, lifetime, and effect time.
 
-## 3. Behavior Worth Knowing
+## 3. Behavior
 
-- **Snapshots, not events.** Every payload is the full state. Events have to be derived by comparing payloads, or from `previously` and `added` [V].
-- **One request at a time.** The game waits for each response, so a slow endpoint delays every update after it [V].
-- **Spectating after death.** Once the player dies, `player` switches to the teammate they're watching, while `provider` stays the same [F].
-- **Round counter.** `map.round` goes up the moment a round is `over`, not when the next one starts [F].
-- **Bots** have short numeric IDs [F].
-- **No kill feed.** No component says who killed whom, with what, or how [V].
-- **Community servers** can send fields with different types, such as team values as strings [F].
+- **Snapshots, not events.** Every payload is the full state, so events have to be worked out by comparing payloads, or from `previously` and `added` [V].
+- **One request at a time.** The game waits for each response before it sends the next request, so a slow endpoint delays every update after it [V].
+- **Spectating after death.** Once the player dies, `player` switches to the teammate they're watching, and `provider` doesn't change [C].
+- **Round counter.** `map.round` goes up as soon as a round is `over`, not when the next round starts [C].
+- **No kill feed.** No component says who killed whom, or with what [V].
 
-## 4. Sources
+## 4. Open Items
 
-- [V] Valve, Counter-Strike: Global Offensive Game State Integration: https://developer.valvesoftware.com/wiki/Counter-Strike:_Global_Offensive_Game_State_Integration
-- [A] antonpup/CounterStrike2GSI: https://github.com/antonpup/CounterStrike2GSI
-- [M] mverissimo/counter-strike-2-gsi: https://github.com/mverissimo/counter-strike-2-gsi
-- [Z] alebcj/cs2-gsi-z: https://github.com/alebcj/cs2-gsi-z
-- [B] u/Bkid's in-depth explanation (2019): https://www.reddit.com/r/GlobalOffensive/comments/cjhcpy/game_state_integration_a_very_large_and_indepth/
+These need a captured payload, or a test against a real client, before the spec can state them. Where other GSI implementations expect something, it's listed as a lead.
+
+### Protocol
+
+1. **Non-2xx responses.** Valve says a failed request makes the next one send the full state, but not whether the game slows down or stops after repeated failures. pygsi always answers `200` to be safe.
+2. **`heartbeat` default.** Valve gives none. [B]: 30 s.
+3. **The shape of `previously` and `added`.** Valve describes them in words only, and the captured payloads had them stripped. [B]: `previously` mirrors the payload's nesting with only the changed fields, such as `{"player": {"state": {"flashed": 24}}}`, and `added` marks each new key with `true`, such as `{"player": {"clan": true}}`.
+4. **`auth` in the payload.** [B]: the config's `auth` fields arrive as strings, and the key doesn't have to be `token`.
+5. **A provider-only config.** [B]: a change to `provider.timestamp` alone doesn't trigger a request, so such a config only gets heartbeats.
+
+### Values Not Yet Seen
+
+6. **`map.mode`.** Only `competitive` is captured. [B]: `casual`, `deathmatch`, `gungameprogressive`, `scrimcomp2v2`. Leads for CS2: `wingman` in place of `scrimcomp2v2`, `custom`, `workshop`, `new_user_training`, `retakes`, `survival`.
+7. **`map.phase`.** [V][B]: `intermission` during halftime.
+8. **`round.bomb`.** [V][B]: `defused`.
+9. **`round.phase`.** Only `freezetime`, `live`, and `over` are captured. [B]: `freezetime` also covers team timeouts.
+10. **`round_wins`.** Only `ct_win_elimination`, `t_win_elimination`, and `t_win_bomb` are captured. [B]: `ct_win_defuse`, `ct_win_time`. Leads: `ct_win_rescue`, `t_win_time`.
+11. **`player.team`.** Only `T` is captured in this field. [B]: `T` or `CT`.
+12. **`player.activity`.** [B]: `textinput` while the console is open. It describes the client itself, even while spectating.
+13. **Weapon `type`.** [B]: `SniperRifle`, `Submachine Gun`. Leads: `Shotgun`, a machine gun type, and types for the Zeus, fists, melee weapons, and tablets.
+14. **Ranges.** [B]: `flashed`, `smoked`, and `burning` run from `0` to `255`, and `burning` is `255` while on fire and then counts down after leaving it. `money` runs up to `16000` in competitive.
+15. **`player.observer_slot`.** [B] numbers the slots 1 to 9, then 0, and says the field only appears while spectating. The captured payloads have it for the local player too, so the second part doesn't hold for CS2.
+
+### Fields Not Yet Seen
+
+16. **`player.clan`** [V]. [B]: left out when the player has no clan tag.
+17. **`player.state`.** Leads: a defuse kit flag (`defusekit` or `defuse_kit`, so the spelling is unknown), `round_totaldmg` for damage dealt this round, and `health_c4_preview`.
+18. **`player.xpoverload`.** A lead only.
+19. **`map`.** [B]: `current_spectators` and `souvenirs_total`.
+20. **`tournamentdraft`.** A lead only: a block with pick and ban details for tournaments.
+21. **Observer-only blocks.** [B] has examples of these:
+    - `bomb` has `state` (`carried`, `dropped`, `planting`, `planted`, `defusing`, `defused`, and, per Valve's round values, `exploded`), `position`, `player` (the SteamID64 of whoever carries, plants, or defuses it), and `countdown`. `countdown` is the time to finish planting while `planting`, the time to explode while `planted`, and the time to finish defusing while `defusing`.
+    - `phase_countdowns` has `phase` (the round phases plus `bomb`, `defuse`, and `warmup`) and `phase_ends_in`.
+    - `player.spectarget`, `player.position`, and `player.forward` come with `player_position`.
+    - Positions and vectors are `"x, y, z"` strings, and countdowns are strings such as `"39.8"`.
+    - Leads: `allplayers` keyed by SteamID64, each value shaped like `player`, and `grenades` keyed by ID, with `owner`, `position`, `velocity`, `lifetime`, `type`, `effecttime`, and `flames`.
+
+### Behavior
+
+22. **Death and spectating.** Is the first payload after a death always the player's own data with `health` `0`, or can it already show the teammate? pygsi's death event depends on the first case.
+23. **The `gameover` payload while spectating.** The captured `gameover` payload has no `player` block, so it's unclear whether one can show a teammate.
+
+To close most of these, run a capture session with every component on and save each raw payload, `previously` and `added` included. It should cover a competitive match through halftime, a defuse, and a round lost on time. It should include a round as CT with a kit, armor, and a helmet, and a game in casual, deathmatch, and wingman. Finally, it should include spectating a demo, for the observer-only blocks.
 
 [valve]: https://developer.valvesoftware.com/wiki/Counter-Strike:_Global_Offensive_Game_State_Integration
-[valve-archive]: https://web.archive.org/web/2025/https://developer.valvesoftware.com/wiki/Counter-Strike:_Global_Offensive_Game_State_Integration
-[antonpup]: https://github.com/antonpup/CounterStrike2GSI
-[mverissimo]: https://github.com/mverissimo/counter-strike-2-gsi
-[cs2-gsi-z]: https://github.com/alebcj/cs2-gsi-z
 [bkid]: https://www.reddit.com/r/GlobalOffensive/comments/cjhcpy/game_state_integration_a_very_large_and_indepth/
+[valve-archive]: https://web.archive.org/web/2025/https://developer.valvesoftware.com/wiki/Counter-Strike:_Global_Offensive_Game_State_Integration
