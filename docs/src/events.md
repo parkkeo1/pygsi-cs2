@@ -19,7 +19,7 @@ Every event has a decorator on `GSIServer`, and every handler takes the same thr
 | `on_local_player_death` | The player's health drops to 0 | `PlayerState` |
 | `on_state_update` | Every payload pygsi stores | `GameState` |
 
-In each case, `old` can also be `None`, which happens when pygsi has nothing to compare with yet.
+The type of `old` also allows `None`, but only four events ever pass it: `on_round_start`, `on_bomb_planted`, `on_map_start`, and `on_state_update`, when pygsi has no earlier state to compare with. The others only fire after a comparison, so their `old` is always set.
 
 ## Handlers
 
@@ -51,13 +51,13 @@ The bomb events fire for every bomb in the player's match, not only the ones the
 
 ## Maps
 
-pygsi ignores warmup, so `on_map_start` fires when warmup ends rather than when the map loads. More exactly, it fires on the first live payload pygsi sees for the player (with `old` set to `None`), and again on the first live payload after a map ends (with `old.phase` set to `gameover`).
+pygsi ignores warmup, so `on_map_start` fires when warmup ends rather than when the map loads. More exactly, it fires on the first live payload pygsi sees for the player (with `old` set to `None`), and again on the first live payload after a map ends (with `old.phase` set to `gameover`). It doesn't fire if the player leaves a match before it ends and joins another, because the last state pygsi stored is still a live map.
 
 At the end of the map, the phase goes from `live` to `gameover`, which fires `on_map_end` with the final score in `new`. A `gameover` payload fires nothing else except `on_state_update`, even when other things changed in it.
 
 ## The Local Player
 
-The kill, assist, and MVP events watch the player's match totals in `PlayerMatchStats`, and they fire when one of those goes up. If two kills land in the same payload, we get one event, and `new.kills` is 2 higher than `old.kills`. Since these events need a payload before to compare with, they never fire on the first one pygsi sees.
+The kill, assist, and MVP events watch the player's match totals in `PlayerMatchStats`, and they fire when one of those goes up. If two kills land in the same payload, we get one event, and `new.kills` is 2 higher than `old.kills`. These events compare with the player's stats in the payload before, so they never fire on the first payload pygsi sees, or on the first one after the player was dead and spectating. That means an assist or MVP the player gets while spectating is never reported, although `new` includes it the next time one of these events fires.
 
 A death is when health goes from above 0 to exactly 0. `on_local_player_death` fires once for it and stays quiet while the player is dead.
 

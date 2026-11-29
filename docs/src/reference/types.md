@@ -10,7 +10,7 @@ The full state of one player's game.
 |---|---|---|
 | `map` | `MapState \| None` | The map and the score |
 | `round` | `RoundState \| None` | The current round |
-| `player` | `Player \| None` | The tracked player, or `None` while they're dead and spectating |
+| `player` | `Player \| None` | The tracked player, or `None` when the payload has no data for them, such as while they're dead and spectating |
 
 ## MapState
 
@@ -19,7 +19,7 @@ The full state of one player's game.
 | `name` | `str` | The map's name, such as `"de_dust2"` |
 | `mode` | `str` | The game mode, such as `"competitive"` |
 | `phase` | `MapPhase` | The map's phase |
-| `round` | `int` | The current round's number, starting at 1 |
+| `round` | `int` | The number of rounds finished, plus one. During a round, that's the round's number. |
 | `team_ct_score` | `int` | Rounds won by CT |
 | `team_t_score` | `int` | Rounds won by T |
 | `round_wins` | `dict[str, str]` | How each round was won, by round number, such as `{"1": "ct_win_elimination"}`. Empty unless the config has `map_round_wins`. |

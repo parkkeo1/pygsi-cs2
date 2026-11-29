@@ -4,7 +4,7 @@ A handler only gets one slice of the state, but it often needs more, like a kill
 
 ## Reading State
 
-With one tracked player, we read it from `gsi.state`, which is `None` until the first payload arrives:
+With one tracked player, we read it from `gsi.state`, which is `None` until pygsi stores its first payload:
 
 ```python
 from pygsi import GSIServer, PlayerMatchStats
@@ -34,7 +34,7 @@ CS2 sends payloads all the time, including in menus and during warmup. pygsi sto
 Everything else is dropped, and the stored state stays as it was. That includes warmup, the menus, and `intermission`, the break at halftime. During halftime, `gsi.state` still shows the last payload from before it.
 
 > [!NOTE]
-> `map.round` is the number of the current round, starting at 1. CS2 itself counts the rounds already played, starting at 0, so pygsi adds one.
+> CS2 counts the rounds already finished in `map.round`, and pygsi adds one, so during a round it's that round's number, starting at 1. CS2 updates its count as soon as a round is over, though, so once the round's phase is `over`, and after the map ends, `map.round` is already the number of the round after it.
 
 ## Spectating After Death
 

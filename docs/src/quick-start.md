@@ -37,7 +37,7 @@ gsi.run()
 
 The script starts by creating a `GSIServer`, which receives the payloads from CS2, and `player_ids` tells it whose game to follow. It listens on port 4213 unless we pass `port=`, and the port has to match the `uri` in the config file.
 
-Each decorator registers an async handler for one event. Every handler gets the SteamID64 of the player the event is about, then `old` and `new`, one slice of the game state before and after the payload. Kill handlers get `PlayerMatchStats`, round handlers get `RoundState`, and so on, and `old` is `None` when pygsi has nothing to compare with yet. [Events](./events.md) has the full list.
+Each decorator registers an async handler for one event. Every handler gets the SteamID64 of the player the event is about, then `old` and `new`, one slice of the game state before and after the payload. Kill handlers get `PlayerMatchStats`, round handlers get `RoundState`, and so on. For a few events, like the round start, `old` is `None` when pygsi has nothing to compare with yet. [Events](./events.md) has the full list.
 
 In `round_start`, we read `gsi.state`, the latest full `GameState` for the player, which we can do anywhere, not only in a handler (see [Game State](./state.md)). The last line, `gsi.run()`, starts the server and blocks until we stop it with Ctrl+C.
 
