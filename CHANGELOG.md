@@ -4,6 +4,8 @@ All notable changes to pygsi-cs2 are in this file. The format follows [Keep a Ch
 
 ## Unreleased
 
+## 0.1.2 - 2026-11-28
+
 ### Fixed
 
 - An assist or MVP earned while the player was dead and spectating was never reported. The local player events now compare with the player's own last data, so it fires once their data comes back.
