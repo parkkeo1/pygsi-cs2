@@ -1,8 +1,8 @@
 # pygsi
 
-[![PyPI](https://img.shields.io/pypi/v/pygsi-cs2.svg)](https://pypi.org/project/pygsi-cs2/)
+[![PyPI](https://img.shields.io/pypi/v/pygsi-cs2?cacheSeconds=3600)](https://pypi.org/project/pygsi-cs2/)
 [![CI](https://github.com/parkkeo1/pygsi-cs2/actions/workflows/ci.yml/badge.svg)](https://github.com/parkkeo1/pygsi-cs2/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/pypi/l/pygsi-cs2.svg)](https://github.com/parkkeo1/pygsi-cs2/blob/main/LICENSE)
+[![License: MIT](https://img.shields.io/pypi/l/pygsi-cs2?cacheSeconds=3600)](https://github.com/parkkeo1/pygsi-cs2/blob/main/LICENSE)
 
 A Python library to interface with CS2's [Game State Integration](https://developer.valvesoftware.com/wiki/Counter-Strike:_Global_Offensive_Game_State_Integration) (GSI).
 
