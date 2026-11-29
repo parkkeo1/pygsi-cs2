@@ -1,10 +1,14 @@
 # Game State
 
-A handler only gets one slice of the state, but it often needs more, like a kill handler that wants to know the map. For that, pygsi keeps the latest full state for each player it tracks, and we can read it whenever we like.
+A handler only gets one slice of the state, but it often needs more. A kill handler might want to know which map it's on, for example.
+
+For cases like that, pygsi keeps the latest full state for each player it tracks. That state can be read at any time, from inside a handler or anywhere else.
 
 ## Reading State
 
-With one tracked player, we read it from `gsi.state`, which is `None` until pygsi stores its first payload:
+With one tracked player, the state is in `gsi.state`. It's `None` until pygsi stores its first payload.
+
+Here's a kill handler that uses it to print the map and the round:
 
 ```python
 from pygsi import GSIServer, PlayerMatchStats
@@ -21,21 +25,31 @@ async def kill(
         print(f"Kill on {state.map.name}, round {state.map.round}")
 ```
 
-A `GameState` has a `map`, a `round`, and a `player`, and any of them can be `None`, which is why the handler checks `state.map` before using it. [Types](./reference/types.md) lists every field. When we track more than one player, we use `gsi.states` instead, which [Multiple Players](./multiple-players.md) covers.
+A `GameState` has three parts: a `map`, a `round`, and a `player`. Any of them can be `None`, which is why the handler checks `state.map` before it uses it. [Types](./reference/types.md) lists every field.
+
+With more than one tracked player, `gsi.states` takes the place of `gsi.state`. [Multiple Players](./multiple-players.md) covers how that works.
 
 ## Which Payloads Count
 
-CS2 sends payloads all the time, including in menus and during warmup. pygsi stores a payload, and runs handlers for it, only when all of these hold:
+CS2 sends payloads all the time, including in the menus and during warmup. Most of them aren't useful, so pygsi only stores a payload when all of these are true:
 
-- It has a `map` block, so the player is on a map.
-- Its `provider` is one of the players we track.
+- It has a `map` block, which means the player is on a map.
+- Its `provider` is one of the tracked players.
 - The map's phase is `live` or `gameover`.
 
-Everything else is dropped, and the stored state stays as it was. That includes warmup, the menus, and `intermission`, the break at halftime. During halftime, `gsi.state` still shows the last payload from before it.
+Every other payload is dropped. Handlers don't run for it, and the stored state stays as it was.
+
+That rule drops warmup and the menus. It also drops `intermission`, the break at halftime, so during halftime, `gsi.state` still shows the last payload from before the break.
 
 > [!NOTE]
-> CS2 counts the rounds already finished in `map.round`, and pygsi adds one, so during a round it's that round's number, starting at 1. CS2 updates its count as soon as a round is over, though, so once the round's phase is `over`, and after the map ends, `map.round` is already the number of the round after it.
+> CS2 counts the rounds that have already finished in `map.round`, and pygsi adds one to that count. During a round, then, `map.round` is that round's number, starting at 1.
+>
+> CS2 updates its count as soon as a round is over, though. Once the round's phase is `over`, and after the map ends, `map.round` already holds the number of the next round.
 
 ## Spectating After Death
 
-When the tracked player dies, CS2 moves their camera to a teammate, and its payloads start carrying that teammate's data in the `player` block. pygsi catches this by comparing the `player` block's SteamID with the `provider`'s, and when they differ, it sets `player` to `None`. While the player is dead and spectating, then, `state.player` is `None` and the local player events don't fire, but the map and round keep updating. The same check applies to the `gameover` payload.
+When the tracked player dies, CS2 moves their camera to a teammate. From then on, its payloads carry that teammate's data in the `player` block.
+
+pygsi catches this by comparing two SteamIDs. One is in the `player` block, and the other is in the `provider` block, which always names the player whose CS2 sent the payload. When the two differ, pygsi sets `player` to `None`.
+
+So while the player is dead and spectating, `state.player` is `None` and the local player events don't fire. The map and the round keep updating as usual. The same check applies to the `gameover` payload.

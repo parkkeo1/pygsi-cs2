@@ -1,6 +1,8 @@
 # Types
 
-Every type here can be imported from `pygsi`. The models are Pydantic models, and the enums are `StrEnum`s, so each member equals its string value: `RoundPhase.LIVE == "live"`.
+Every type on this page can be imported from `pygsi`.
+
+The models are Pydantic models. The enums are `StrEnum`s, so each member compares equal to its string value. For example, `RoundPhase.LIVE == "live"` is `True`.
 
 ## GameState
 
@@ -78,4 +80,4 @@ The full state of one player's game.
 | `Team` | `T` (`"T"`), `CT` (`"CT"`) |
 | `Activity` | `PLAYING` (`"playing"`), `MENU` (`"menu"`), `TEXT_INPUT` (`"textinput"`) |
 
-pygsi only stores payloads from live and finished maps (see [Game State](../state.md#which-payloads-count)), so a stored `MapState` has the phase `LIVE` or `GAMEOVER`.
+pygsi only stores payloads from live and finished maps (see [Game State](../state.md#which-payloads-count)). A stored `MapState` therefore always has the phase `LIVE` or `GAMEOVER`.

@@ -1,6 +1,6 @@
 # Multiple Players
 
-One server can follow several players at once, with each player running CS2 on their own machine and the same config file pointing them all at that server.
+One server can follow several players at once. Each player runs CS2 on their own machine, and each of them has the same config file, pointing at the same server.
 
 ## Tracking Several Players
 
@@ -17,12 +17,18 @@ async def round_end(player_id: str, old: RoundState | None, new: RoundState) -> 
     print(f"{player_id}: round over, {new.winning_team} won")
 ```
 
+Each handler call is about one player, and `player_id` says which one.
+
 > [!WARNING]
-> Each player's `uri` has to reach the server from their machine. `127.0.0.1` only works for the player on the machine running the server. Everyone else needs that machine's address, and the server has to listen on it, which it does by default (see [`GSIServer`](./reference/gsi-server.md)).
+> Each player's `uri` has to reach the server from their own machine. `127.0.0.1` only works for the player on the machine that runs the server.
+>
+> Everyone else needs that machine's address in their `uri`. The server also has to listen on that address, which it does by default. See [`GSIServer`](./reference/gsi-server.md) for the `host` setting.
 
 ## Per-Player State
 
-pygsi keeps each player's state apart from everyone else's. We get at it through `gsi.states`, a dictionary from each SteamID64 to that player's `GameState`, or to `None` before their first payload:
+pygsi keeps each player's state separate from everyone else's. It's available through `gsi.states`, a dictionary that maps each SteamID64 to that player's `GameState`. A player's value is `None` until pygsi stores their first payload.
+
+This loop prints each player's kills:
 
 ```python
 for steamid, state in gsi.states.items():
@@ -30,8 +36,12 @@ for steamid, state in gsi.states.items():
         print(steamid, state.player.match_stats.kills)
 ```
 
-The shortcut `gsi.state` raises `RuntimeError` when there's more than one player, since it can't know whose state we want.
+The `gsi.state` shortcut raises `RuntimeError` when more than one player is tracked, because it has no way to know whose state to return.
 
 ## Routing
 
-To decide whose payload it got, pygsi reads the `provider` block, which always names the CS2 client that sent it. It doesn't use the `player` block, because that switches to someone else when the player dies and spectates (see [Spectating After Death](./state.md#spectating-after-death)). Two tracked players in the same match never mix up their states, then, even when one is watching the other.
+When a payload arrives, pygsi reads its `provider` block to decide whose it is. That block always names the CS2 client that sent the payload.
+
+pygsi doesn't use the `player` block for this. When a player dies and spectates someone, their `player` block switches to the person they're watching (see [Spectating After Death](./state.md#spectating-after-death)).
+
+Because routing only looks at `provider`, two tracked players in the same match never mix up their states. That holds even when one of them is watching the other.

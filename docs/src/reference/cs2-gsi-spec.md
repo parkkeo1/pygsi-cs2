@@ -3,19 +3,23 @@
 > [!NOTE]
 > This spec is a draft. It will change as more CS2 payloads are captured and the open items get settled.
 
-Valve has never published a spec for CS2. The only official document is [Valve's CS:GO page][valve], and CS2 kept the same mechanism and config format. This spec takes that page and checks it against payloads CS2 actually sent.
+Valve has never published a spec for CS2's Game State Integration. The only official document is [Valve's CS:GO page][valve]. CS2 kept the same mechanism and the same config format, so that page still mostly applies.
+
+This spec starts from Valve's page and checks each claim against payloads that CS2 actually sent.
 
 Each fact is tagged with its evidence:
 
-- **[V]** [Valve's page][valve]. It's written for CS:GO, and the live page blocks automated clients, so it was read through the [Internet Archive][valve-archive].
-- **[C]** Payloads captured from CS2, in pygsi's [`tests/fixtures.json`](https://github.com/parkkeo1/pygsi-cs2/blob/main/tests/fixtures.json). They come from a practice match against bots on `de_dust2` (`provider.version` 14141), plus one payload from a community server. The `previously` and `added` blocks were stripped before they were saved. [C] also covers what pygsi's git history records about earlier runs against CS2, cited by commit.
-- **[B]** u/Bkid's [Game State Integration: A Very Large and In-Depth Explanation][bkid] (2019), a detailed write-up built from payloads captured in CS:GO. Much of CS:GO's GSI carried over unchanged, so it's the guide where CS2 data is missing, but each [B] fact still needs a CS2 payload to confirm it.
+- **[V]** [Valve's page][valve]. It was written for CS:GO. The live page blocks automated clients, so it was read through the [Internet Archive][valve-archive].
+- **[C]** Payloads captured from CS2, stored in pygsi's [`tests/fixtures.json`](https://github.com/parkkeo1/pygsi-cs2/blob/main/tests/fixtures.json). Most come from a practice match against bots on `de_dust2` (`provider.version` 14141), and one comes from a community server. Their `previously` and `added` blocks were stripped before they were saved. [C] also covers what pygsi's git history records about earlier runs against CS2, cited by commit.
+- **[B]** u/Bkid's [Game State Integration: A Very Large and In-Depth Explanation][bkid] (2019), a detailed write-up built from payloads captured in CS:GO. Much of CS:GO's GSI carried over unchanged, so it's the best guide where CS2 data is missing. Each [B] fact still needs a CS2 payload to confirm it, though.
 
-When sources disagree, the captured payloads and pygsi's tested behavior win, then Valve, then [B]. Anything not confirmed in CS2 is marked _open_ and listed under [Open Items](#4-open-items). Where [B] covers an open item, it's the expected answer. Anything that only other GSI implementations suggest is listed as a lead to check, not as a fact.
+When the sources disagree, the captured payloads and pygsi's tested behavior win. Valve comes next, then [B].
+
+Anything not yet confirmed in CS2 is marked _open_ and listed under [Open Items](#4-open-items). Where [B] covers an open item, its answer is the expected one. When only other GSI implementations suggest something, it's listed as a lead to check, not as a fact.
 
 ## Structure
 
-These are the keys a payload can have. Fields marked [C] have been seen in a CS2 payload. The others come from Valve's descriptions of the components.
+These are the keys a payload can have. Fields marked [C] have been seen in a CS2 payload, and the others come from Valve's descriptions of the components.
 
 ```text
 payload
@@ -51,7 +55,9 @@ payload
 
 ## 1. The Config File
 
-CS2 reads every file named `gamestate_integration_<name>.cfg` in `game/csgo/cfg/` when it starts, and sends updates to each one [V][C]. A file saved with a UTF-8 BOM doesn't load, and the console lists the files that did [V].
+When CS2 starts, it reads every file named `gamestate_integration_<name>.cfg` in `game/csgo/cfg/`, and it sends updates to each one [V][C].
+
+A file saved with a UTF-8 BOM doesn't load. The console lists the files that did load [V].
 
 Valve's sample for a player's own client [V]:
 
@@ -96,11 +102,13 @@ Valve's sample for a player's own client [V]:
 | `throttle` | 1.0 s | The game sends nothing for at least this long after a 2xx response. |
 | `heartbeat` | not given | The game sends a request this long after the last 2xx response, even if nothing changed. |
 
-The game expects a 2xx response, and it doesn't send a new request while one is still in flight [V]. Valve doesn't say what a non-2xx response does, beyond counting the request as failed. If an endpoint never sees a `previously` or `added` block, the game is probably treating every request as failed [V].
+The game expects a 2xx response. It doesn't send a new request while one is still in flight [V].
+
+Valve doesn't say what a non-2xx response does, beyond counting the request as failed. If an endpoint never sees a `previously` or `added` block, the game is probably treating every request as failed [V].
 
 ### auth [V]
 
-Optional. Each field in the config's `auth` block is sent to the endpoint as a JSON string field, so the endpoint can check where the payload came from. Valve recommends `https` when you use it. _Open._
+Optional. Each field in the config's `auth` block is sent to the endpoint as a JSON string field, which lets the endpoint check where the payload came from. Valve recommends pairing it with `https`. _Open._
 
 ### output [V]
 
@@ -126,16 +134,20 @@ Each component turns on one part of the payload. Valve's list [V]:
 | `phase_countdowns` | Time left in the current phase, and which phase | Observers only |
 | `allgrenades` | Every grenade's owner, position, velocity, type, lifetime, and effect time | Observers only |
 
-An observer is a client that's spectating a match, watching GOTV, or watching a demo. A player in a match gets nothing from the observer-only components, which means no bomb timer and no data on other players [V].
+An observer is a client that's spectating a match, watching GOTV, or watching a demo.
+
+A player in a match gets nothing from the observer-only components [V]. In practice, that means a player's payloads have no bomb timer and no data on other players.
 
 ## 2. The Payload
 
-Each request is an HTTP POST with a JSON body. It holds the full current state of every component in the config, plus two blocks computed against the last payload that got a 2xx response [V]:
+Each request is an HTTP POST with a JSON body. The body holds the full current state of every component in the config.
+
+It also holds two blocks that compare it with the last payload that got a 2xx response [V]:
 
 - `previously` holds the old values of the data that changed.
 - `added` holds the root fields that are in the new state but weren't in the old one.
 
-A component with no data at the moment is left out [C]. In the main menu, for example, a payload has `provider` and a `player` with only `steamid`, `name`, and `activity`. During warmup, there's a `map` but no `round` [C].
+A component with no data at the moment is left out [C]. In the main menu, for example, a payload has `provider` and a `player` with only `steamid`, `name`, and `activity`. During warmup, it has a `map` but no `round` [C].
 
 ### provider [C]
 
@@ -170,7 +182,7 @@ Each team object has these fields:
 | `timeouts_remaining` | int | `1` |
 | `matches_won_this_series` | int | `0` |
 
-`name` and `flag` are strings, and the other team fields are ints. The community-server payload has the same shape and types as the practice-match ones [C].
+`name` and `flag` are strings, and the other team fields are ints. The community-server payload has the same shape and types as the ones from the practice match [C].
 
 The `round_wins` values seen so far are `ct_win_elimination`, `t_win_elimination`, and `t_win_bomb`. Other win conditions, such as a defuse or the timer running out, are _open_.
 
@@ -184,7 +196,9 @@ The `round_wins` values seen so far are `ct_win_elimination`, `t_win_elimination
 
 ### player [C]
 
-After the player dies, CS2 fills `player` with the data of the teammate they're spectating, while `provider.steamid` stays theirs. The only way to tell is to compare `player.steamid` with `provider.steamid` [C]. Bots have short IDs such as `"503"`, not SteamID64s [C].
+After the player dies, CS2 fills `player` with the data of the teammate they're spectating. `provider.steamid` stays the same. The only way to tell the two cases apart is to compare `player.steamid` with `provider.steamid` [C].
+
+Bots have short IDs such as `"503"`, not SteamID64s [C].
 
 | Field | Type | Seen in CS2 |
 |---|---|---|
@@ -228,7 +242,7 @@ Ranges for `flashed`, `smoked`, and `burning` aren't in Valve's page and haven't
 
 ### Observer-Only Blocks
 
-Valve names these blocks and what they contain, but none of them has been captured from CS2, so their exact fields aren't known yet [V]:
+Valve names these blocks and says what they contain [V]. None of them has been captured from CS2, though, so their exact fields aren't known yet:
 
 - `allplayers`: the `player_*` data for every player.
 - `bomb`: the bomb's position, its carrier, and whether it's dropped.
@@ -245,7 +259,7 @@ Valve names these blocks and what they contain, but none of them has been captur
 
 ## 4. Open Items
 
-These need a captured payload, or a test against a real client, before the spec can state them. Where other GSI implementations expect something, it's listed as a lead.
+Each of these needs a captured payload, or a test against a real client, before the spec can state it as fact. Where other GSI implementations expect something, it's listed as a lead.
 
 ### Protocol
 
@@ -287,7 +301,9 @@ These need a captured payload, or a test against a real client, before the spec 
 22. **Death and spectating.** Is the first payload after a death always the player's own data with `health` `0`, or can it already show the teammate? pygsi's death event depends on the first case.
 23. **The `gameover` payload while spectating.** The captured `gameover` payload has no `player` block, so it's unclear whether one can show a teammate.
 
-To close most of these, run a capture session with every component on and save each raw payload, `previously` and `added` included. It should cover a competitive match through halftime, a defuse, and a round lost on time. It should include a round as CT with a kit, armor, and a helmet, and a game in casual, deathmatch, and wingman. Finally, it should include spectating a demo, for the observer-only blocks.
+Most of these can be closed by one capture session with every component turned on. It should save each raw payload, with `previously` and `added` left in.
+
+The session should cover a competitive match through halftime, a defuse, and a round lost on time. It should include a round as CT with a kit, armor, and a helmet, and a game each in casual, deathmatch, and wingman. Finally, it should include spectating a demo, to capture the observer-only blocks.
 
 [valve]: https://developer.valvesoftware.com/wiki/Counter-Strike:_Global_Offensive_Game_State_Integration
 [bkid]: https://www.reddit.com/r/GlobalOffensive/comments/cjhcpy/game_state_integration_a_very_large_and_indepth/
